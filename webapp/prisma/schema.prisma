@@ -1,0 +1,195 @@
+// Geberit Store — data model
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum StockStatus {
+  IN_STOCK
+  LOW_STOCK
+  OUT_OF_STOCK
+  PREORDER
+}
+
+enum ShipMethod {
+  NP
+  COURIER
+  PICKUP
+}
+
+enum PayMethod {
+  CARD
+  CASH
+}
+
+model Category {
+  id       String    @id
+  nameUa   String
+  nameEn   String
+  order    Int       @default(0)
+  products Product[]
+}
+
+model Product {
+  id           String        @id
+  categoryId   String
+  category     Category      @relation(fields: [categoryId], references: [id])
+  sku          String
+  nameUa       String
+  nameEn       String
+  lineUa       String
+  lineEn       String
+  descUa       String
+  descEn       String
+  price        Int
+  saleRate     Float?
+  popularity   Int           @default(50)
+  badge        String? // "new" | "sale" | null
+  unit         String? // "perM" | null
+  stockStatus  StockStatus   @default(IN_STOCK)
+  lowQty       Int?
+  warrantyEligible Boolean   @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  specs        Spec[]
+  finishes     Finish[]
+  reviews      Review[]
+  bundleItems  BundleItem[]
+  orderItems   OrderItem[]
+
+  @@index([categoryId])
+}
+
+model Spec {
+  id        Int     @id @default(autoincrement())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  key       String // material | color | size | mount | warranty
+  valueUa   String
+  valueEn   String
+  order     Int     @default(0)
+
+  @@index([productId])
+}
+
+model Finish {
+  id        Int     @id @default(autoincrement())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  labelUa   String
+  labelEn   String
+  swatch    String // css background (hex or gradient)
+  order     Int     @default(0)
+
+  @@index([productId])
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  author    String
+  rating    Int
+  textUa    String
+  textEn    String
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Bundle {
+  id       String       @id
+  nameUa   String
+  nameEn   String
+  descUa   String
+  descEn   String
+  price    Int
+  order    Int          @default(0)
+  items    BundleItem[]
+}
+
+model BundleItem {
+  id        Int     @id @default(autoincrement())
+  bundleId  String
+  bundle    Bundle  @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  order     Int     @default(0)
+
+  @@index([bundleId])
+}
+
+model Store {
+  id      Int    @id @default(autoincrement())
+  cityUa  String
+  cityEn  String
+  name    String
+  addr    String
+  phone   String
+  hoursUa String @default("Пн–Сб 10:00–20:00")
+  hoursEn String @default("Mon–Sat 10:00–20:00")
+}
+
+model PromoCode {
+  code     String  @id
+  rate     Float
+  active   Boolean @default(true)
+  orders   Order[]
+}
+
+model Order {
+  id           Int         @id @default(autoincrement())
+  no           String      @unique
+  createdAt    DateTime    @default(now())
+  status       Int         @default(0) // 0 received, 1 packing, 2 shipped, 3 delivered
+  name         String
+  phone        String
+  email        String?
+  city         String?
+  branch       String?
+  ship         ShipMethod
+  pay          PayMethod
+  subtotal     Int
+  discount     Int         @default(0)
+  deliveryCost Int         @default(0)
+  total        Int
+  promoCode    String?
+  promo        PromoCode?  @relation(fields: [promoCode], references: [code])
+  items        OrderItem[]
+
+  @@index([no])
+}
+
+model OrderItem {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id])
+  nameSnap    String
+  catSnap     String
+  finishSnap  String?
+  unitPrice   Int
+  qty         Int
+
+  @@index([orderId])
+}
+
+model WarrantyRegistration {
+  id           Int      @id @default(autoincrement())
+  no           String   @unique
+  productLabel String
+  serial       String
+  purchaseDate String?
+  name         String
+  email        String
+  dealer       String?
+  createdAt    DateTime @default(now())
+}

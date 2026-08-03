@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="_ds/industry-c49e3208-4567-4f5b-813e-117af9e37c85/styles.css">
+<script src="_ds/industry-c49e3208-4567-4f5b-813e-117af9e37c85/_ds_bundle.js"></script>
+<style>
+  body { margin: 0; background: var(--color-bg); }
+  @keyframes gb-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes gb-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  a { color: var(--color-accent); }
+  a:hover { color: var(--color-accent-700); }
+  .gb-navlinks { display:flex; gap:18px; align-items:center; }
+  .gb-headsearch { display:flex; align-items:center; }
+  @media (max-width: 1080px){ .gb-navlinks { display:none; } }
+  @media (max-width: 720px){ .gb-headsearch { display:none; } }
+  @media (max-width: 760px){ .gb-two { grid-template-columns: 1fr !important; } .gb-catgrid { grid-template-columns: 1fr 1fr !important; } .gb-prodgrid { grid-template-columns: 1fr 1fr !important; } .gb-catlayout { grid-template-columns: 1fr !important; } }
+  @media (max-width: 480px){ .gb-prodgrid, .gb-catgrid { grid-template-columns: 1fr !important; } }
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-direction:column">
+
+  <!-- ══ HEADER ══ -->
+  <header style="position:sticky;top:0;z-index:40;background:var(--color-bg);border-bottom:1px solid var(--color-divider)">
+    <div style="max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:20px;padding:14px 24px">
+      <div onClick="{{ goHome }}" style="cursor:pointer;display:flex;align-items:center;gap:9px;margin-right:6px">
+        <span style="font:600 24px/1 var(--font-heading);letter-spacing:.16em">GEBERIT</span>
+        <span style="width:1px;height:20px;background:var(--color-divider)"></span>
+        <span style="font:600 10px/1.1 var(--font-heading);letter-spacing:.1em;color:var(--color-accent);text-transform:uppercase">{{ shopWord }}</span>
+      </div>
+      <sc-if value="{{ showNav }}" hint-placeholder-val="{{ true }}">
+      <nav class="gb-navlinks" style="display:flex;gap:18px;align-items:center">
+        <sc-for list="{{ navCats }}" as="c" hint-placeholder-count="4">
+          <a href="javascript:void(0)" onClick="{{ c.onOpen }}" style="font-size:14px;color:var(--color-text);text-decoration:none">{{ c.label }}</a>
+        </sc-for>
+        <a href="javascript:void(0)" onClick="{{ goBundles }}" style="font-size:14px;color:var(--color-accent);text-decoration:none;font-weight:600">{{ bundlesWord }}</a>
+      </nav>
+      </sc-if>
+      <div style="flex:1"></div>
+      <sc-if value="{{ showSearch }}" hint-placeholder-val="{{ true }}">
+      <form class="gb-headsearch" onSubmit="{{ onSearchSubmit }}" style="display:flex;align-items:center;gap:0;width:250px;flex:none">
+        <input class="input" value="{{ query }}" onInput="{{ onQueryInput }}" placeholder="{{ searchPlaceholder }}" aria-label="Search" style="border-right:0;flex:1;min-width:0" />
+        <button type="submit" class="btn btn-secondary btn-icon" aria-label="Search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        </button>
+      </form>
+      </sc-if>
+      <div class="seg" role="group" aria-label="Language" style="flex-shrink:0;white-space:nowrap">
+        <label class="seg-opt" style="flex-shrink:0"><input type="radio" name="gb-lang" checked="{{ isUA }}" onChange="{{ setUA }}" />UA</label>
+        <label class="seg-opt" style="flex-shrink:0"><input type="radio" name="gb-lang" checked="{{ isEN }}" onChange="{{ setEN }}" />EN</label>
+      </div>
+<button type="button" class="btn btn-secondary btn-icon" onClick="{{ goWishlist }}" aria-label="{{ wishWord }}" style="position:relative;flex:none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+        <sc-if value="{{ hasWish }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;display:inline-grid;place-items:center;background:var(--color-accent);color:var(--color-bg);font:600 11px/1 var(--font-heading)">{{ wishCount }}</span></sc-if>
+      </button>
+      <div style="position:relative;flex:none">
+        <button type="button" class="btn btn-secondary" onClick="{{ toggleMini }}" style="position:relative;gap:8px">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle><path d="M2 3h2.5l2.2 12.4a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 7H6"></path></svg>
+          <span style="font-family:var(--font-heading)">{{ cartWord }}</span>
+          <sc-if value="{{ hasCart }}" hint-placeholder-val="{{ true }}">
+            <span key="{{ cartCount }}" style="min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;background:var(--color-accent);color:var(--color-bg);font:600 12px/1 var(--font-heading);border-radius:0;animation:gb-pop .3s ease">{{ cartCount }}</span>
+          </sc-if>
+        </button>
+        <sc-if value="{{ miniOpen }}" hint-placeholder-val="{{ false }}">
+          <div onClick="{{ closeMini }}" style="position:fixed;inset:0;z-index:50"></div>
+          <div class="blueprint" style="position:absolute;top:calc(100% + 10px);right:0;width:340px;max-width:88vw;z-index:55;background:var(--color-bg);box-shadow:var(--shadow-lg);padding:16px;display:flex;flex-direction:column;gap:12px">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <sc-if value="{{ miniEmpty }}" hint-placeholder-val="{{ true }}">
+              <p style="margin:8px 0;text-align:center;font-size:14px;color:color-mix(in srgb,var(--color-text) 60%,transparent)">{{ miniEmptyText }}</p>
+            </sc-if>
+            <sc-if value="{{ hasCart }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:10px;max-height:280px;overflow-y:auto">
+                <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+                  <div style="display:flex;gap:10px;align-items:center">
+                    <div style="width:44px;height:44px;flex:none;display:grid;place-items:center;border:1px solid var(--color-divider);background-color:var(--color-surface);color:var(--color-accent)" dangerouslySetInnerHTML="{{ l.iconSvg }}"></div>
+                    <div style="flex:1;min-width:0">
+                      <div style="font:600 14px/1.05 var(--font-heading);text-transform:uppercase">{{ l.name }}</div>
+                      <div style="display:flex;align-items:center;gap:8px;margin-top:5px">
+                        <div style="display:flex;align-items:center;border:1px solid var(--color-divider)">
+                          <button type="button" class="btn" onClick="{{ l.onDec }}" style="border:0;width:26px;height:26px;padding:0" aria-label="minus"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+                          <span style="min-width:24px;text-align:center;font:600 13px/1 var(--font-heading)">{{ l.qty }}</span>
+                          <button type="button" class="btn" onClick="{{ l.onInc }}" style="border:0;width:26px;height:26px;padding:0" aria-label="plus"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+                        </div>
+                        <span style="font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">× {{ l.unitLabel }}</span>
+                      </div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+                      <button type="button" onClick="{{ l.onRemove }}" aria-label="{{ removeWord }}" style="border:0;background:none;padding:0;cursor:pointer;color:color-mix(in srgb,var(--color-text) 45%,transparent)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+                      <span style="font:600 14px/1 var(--font-heading)">{{ l.lineLabel }}</span>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--color-divider);padding-top:10px"><span style="font:600 13px/1 var(--font-heading);text-transform:uppercase">{{ totalWord }}</span><span style="font:600 20px/1 var(--font-heading)">{{ totalLabel }}</span></div>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="btn btn-secondary" style="flex:1" onClick="{{ goCart }}">{{ viewCartWord }}</button>
+                <button type="button" class="btn btn-primary" style="flex:1" onClick="{{ goCheckout }}">{{ checkoutWord }}</button>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex:1">
+  <div style="max-width:1240px;margin:0 auto;padding:0 24px">
+
+  <!-- ══ HOME ══ -->
+  <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+  <div>
+    <section class="blueprint gb-two" style="margin:28px 0 0;display:grid;grid-template-columns:1.05fr .95fr;background:transparent">
+      <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+      <div class="gb-two-l" style="padding:44px 40px;display:flex;flex-direction:column;justify-content:center;gap:22px">
+        <span style="font:600 12px/1 var(--font-heading);letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent)">{{ heroKicker }}</span>
+        <h1 style="margin:0;font-size:clamp(38px,4.6vw,60px);line-height:.98;text-transform:uppercase;letter-spacing:.005em">{{ heroTitle }}</h1>
+        <p style="margin:0;max-width:46ch;font-size:16px;line-height:1.55;color:color-mix(in srgb,var(--color-text) 72%,transparent)">{{ heroSub }}</p>
+        <form onSubmit="{{ onSearchSubmit }}" style="display:flex;gap:0;max-width:420px;margin-top:4px">
+          <input class="input" value="{{ query }}" onInput="{{ onQueryInput }}" placeholder="{{ heroSearchPlaceholder }}" aria-label="Search" style="height:44px;border-right:0" />
+          <button type="submit" class="btn btn-primary" style="height:44px;padding-inline:20px">{{ findWord }}</button>
+        </form>
+        <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:4px">
+          <span style="font-size:13px;color:color-mix(in srgb,var(--color-text) 60%,transparent)">✓ {{ trust1 }}</span>
+          <span style="font-size:13px;color:color-mix(in srgb,var(--color-text) 60%,transparent)">✓ {{ trust2 }}</span>
+        </div>
+      </div>
+      <div style="position:relative;border-left:1px solid var(--color-divider);min-height:340px;display:grid;place-items:center;background-color:var(--color-surface);background-image:repeating-linear-gradient(0deg,transparent 0 31px,rgba(29,31,32,.05) 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,rgba(29,31,32,.05) 31px 32px)">
+        <svg width="150" height="150" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3 4 5 6.5 5 9.5A5 5 0 0 1 7 11.5C7 8.5 9 6 12 2z"></path></svg>
+        <span style="position:absolute;bottom:14px;right:16px;font:600 11px/1 var(--font-heading);letter-spacing:.1em;color:color-mix(in srgb,var(--color-text) 45%,transparent)">MASTERING WATER · SINCE 1874</span>
+      </div>
+    </section>
+
+    <section style="margin:52px 0 0">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px">
+        <h2 style="margin:0;font-size:28px;text-transform:uppercase">{{ catsHeading }}</h2>
+        <span style="font-size:13px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ catsCount }}</span>
+      </div>
+      <div class="gb-catgrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+        <sc-for list="{{ homeCats }}" as="c" hint-placeholder-count="6">
+          <div class="blueprint" onClick="{{ c.onOpen }}" style="cursor:pointer;display:flex;align-items:center;gap:16px;padding:20px;background:transparent;transition:border-color .15s" style-hover="border-color:var(--color-accent)">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <div style="width:56px;height:56px;flex:none;display:grid;place-items:center;border:1px solid var(--color-divider)" dangerouslySetInnerHTML="{{ c.iconSvg }}"></div>
+            <div style="display:flex;flex-direction:column;gap:3px">
+              <span style="font:600 18px/1 var(--font-heading);text-transform:uppercase;letter-spacing:.01em">{{ c.label }}</span>
+              <span style="font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ c.countLabel }}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="margin:52px 0 0">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px">
+        <h2 style="margin:0;font-size:28px;text-transform:uppercase">{{ featuredHeading }}</h2>
+      </div>
+      <div class="gb-prodgrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px">
+        <sc-for list="{{ featured }}" as="p" hint-placeholder-count="4">
+          <dc-import name="ProductCard" product="{{ p }}" hint-size="100%,360px"></dc-import>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="margin:52px 0 0;position:relative;background:var(--color-accent-900);color:var(--color-bg);padding:44px 40px;display:flex;align-items:center;justify-content:space-between;gap:28px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:10px;max-width:60ch">
+        <span style="font:600 12px/1 var(--font-heading);letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent-300)">{{ promoKicker }}</span>
+        <h2 style="margin:0;font-size:32px;text-transform:uppercase;color:var(--color-bg)">{{ promoTitle }}</h2>
+        <p style="margin:0;font-size:15px;color:color-mix(in srgb,#fff 78%,transparent)">{{ promoSub }}</p>
+      </div>
+      <button type="button" class="btn" onClick="{{ openPromo }}" style="background:var(--color-bg);color:var(--color-text);border-color:var(--color-bg);height:44px;padding-inline:22px">{{ promoCta }}</button>
+    </section>
+
+    <section class="gb-prodgrid" style="margin:44px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+      <sc-for list="{{ trustCells }}" as="t" hint-placeholder-count="3">
+        <div class="blueprint" style="padding:22px;background:transparent;display:flex;flex-direction:column;gap:8px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div style="width:38px;height:38px;display:grid;place-items:center;color:var(--color-accent)" dangerouslySetInnerHTML="{{ t.iconSvg }}"></div>
+          <span style="font:600 17px/1 var(--font-heading);text-transform:uppercase;margin-top:4px">{{ t.title }}</span>
+          <span style="font-size:13px;color:color-mix(in srgb,var(--color-text) 62%,transparent)">{{ t.body }}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+  </sc-if>
+
+  <!-- ══ CATEGORY / SEARCH LISTING ══ -->
+  <sc-if value="{{ isListing }}" hint-placeholder-val="{{ true }}">
+  <div style="padding:24px 0 12px">
+    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-bottom:14px">
+      <a href="javascript:void(0)" onClick="{{ goHome }}" style="text-decoration:none;color:inherit">{{ homeWord }}</a>
+      <span>/</span><span style="color:var(--color-text)">{{ listingTitle }}</span>
+    </div>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap">
+      <div>
+        <h1 style="margin:0;font-size:34px;text-transform:uppercase">{{ listingTitle }}</h1>
+        <span style="font-size:13px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ resultsLabel }}</span>
+      </div>
+      <label class="field" style="display:flex;align-items:center;gap:10px;margin:0">
+        <span style="font-size:12px;color:color-mix(in srgb,var(--color-text) 60%,transparent);white-space:nowrap">{{ sortWord }}</span>
+        <select class="input" value="{{ sort }}" onChange="{{ onSortChange }}" style="width:auto;min-width:180px">
+          <option value="popular">{{ sortPopular }}</option>
+          <option value="priceAsc">{{ sortPriceAsc }}</option>
+          <option value="priceDesc">{{ sortPriceDesc }}</option>
+        </select>
+      </label>
+    </div>
+    <div class="gb-catlayout" style="display:grid;grid-template-columns:230px 1fr;gap:28px;align-items:start">
+      <aside class="blueprint" style="padding:20px;background:transparent;position:sticky;top:88px">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ categoriesWord }}</span>
+        <div style="display:flex;flex-direction:column;gap:2px;margin:12px 0 22px">
+          <sc-for list="{{ filterCats }}" as="fc" hint-placeholder-count="6">
+            <a href="javascript:void(0)" onClick="{{ fc.onOpen }}" style="display:flex;justify-content:space-between;padding:7px 0;text-decoration:none;font-size:14px;color:{{ fc.color }};border-bottom:1px solid color-mix(in srgb,var(--color-text) 6%,transparent)">
+              <span>{{ fc.label }}</span><span style="opacity:.55">{{ fc.count }}</span>
+            </a>
+          </sc-for>
+        </div>
+        <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ priceWord }}</span>
+        <div style="margin-top:14px">
+          <input type="range" min="{{ priceMin }}" max="{{ priceCap }}" step="500" value="{{ priceMax }}" onInput="{{ onPriceInput }}" style="width:100%;accent-color:var(--color-accent)" />
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:color-mix(in srgb,var(--color-text) 60%,transparent);margin-top:6px">
+            <span>{{ priceMinLabel }}</span><span style="color:var(--color-accent);font-weight:600">≤ {{ priceMaxLabel }}</span>
+          </div>
+        </div>
+        <sc-for list="{{ facetGroups }}" as="g" hint-placeholder-count="3">
+          <div style="margin-top:22px;display:flex;flex-direction:column;gap:2px">
+            <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-bottom:8px">{{ g.label }}</span>
+            <sc-for list="{{ g.options }}" as="o" hint-placeholder-count="3">
+              <label class="radio" style="display:flex;align-items:center;gap:9px;padding:5px 0;cursor:pointer;font-size:13px">
+                <input type="checkbox" checked="{{ o.checked }}" onChange="{{ o.onToggle }}" style="accent-color:var(--color-accent);width:15px;height:15px;flex:none" />
+                <span style="flex:1">{{ o.label }}</span>
+                <span style="opacity:.5;font-size:12px">{{ o.count }}</span>
+              </label>
+            </sc-for>
+          </div>
+        </sc-for>
+        <sc-if value="{{ hasActiveFilters }}" hint-placeholder-val="{{ false }}">
+          <button type="button" class="btn btn-ghost btn-block" onClick="{{ onClearFilters }}" style="margin-top:20px;justify-content:center;gap:7px">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+            {{ resetFiltersWord }}
+          </button>
+        </sc-if>
+      </aside>
+      <div>
+        <sc-if value="{{ isSearchRoute }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:24px">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ popularQ }}</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <sc-for list="{{ popularChips }}" as="c" hint-placeholder-count="5">
+                  <button type="button" onClick="{{ c.onClick }}" style="padding:6px 13px;border:1px solid var(--color-divider);background:transparent;color:var(--color-text);cursor:pointer;font-size:13px">{{ c.label }}</button>
+                </sc-for>
+              </div>
+            </div>
+            <sc-if value="{{ hasRecent }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ recentQ }}</span>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <sc-for list="{{ recentChips }}" as="c" hint-placeholder-count="3">
+                    <button type="button" onClick="{{ c.onClick }}" style="padding:6px 13px;border:1px solid var(--color-divider);background:transparent;color:color-mix(in srgb,var(--color-text) 75%,transparent);cursor:pointer;font-size:13px">{{ c.label }}</button>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{ hasResults }}" hint-placeholder-val="{{ true }}">
+          <div class="gb-prodgrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+            <sc-for list="{{ listingProducts }}" as="p" hint-placeholder-count="6">
+              <dc-import name="ProductCard" product="{{ p }}" hint-size="100%,400px"></dc-import>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
+          <div class="blueprint" style="padding:48px;text-align:center;background:transparent">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <p style="margin:0;font-size:16px;color:color-mix(in srgb,var(--color-text) 60%,transparent)">{{ emptyResults }}</p>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ PRODUCT DETAIL ══ -->
+  <sc-if value="{{ isProduct }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-bottom:18px;flex-wrap:wrap">
+      <a href="javascript:void(0)" onClick="{{ goHome }}" style="text-decoration:none;color:inherit">{{ homeWord }}</a><span>/</span>
+      <a href="javascript:void(0)" onClick="{{ pd.onCat }}" style="text-decoration:none;color:inherit">{{ pd.catLabel }}</a><span>/</span>
+      <span style="color:var(--color-text)">{{ pd.name }}</span>
+    </div>
+    <div class="gb-two" style="display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start">
+      <div class="blueprint" style="position:relative;aspect-ratio:1/1;display:grid;place-items:center;background-color:var(--color-surface);background-image:repeating-linear-gradient(0deg,transparent 0 31px,rgba(29,31,32,.05) 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,rgba(29,31,32,.05) 31px 32px)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <sc-if value="{{ pd.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="tag tag-accent" style="position:absolute;top:14px;left:14px">{{ pd.badgeLabel }}</span></sc-if>
+        <span style="position:absolute;bottom:14px;right:16px;font:600 11px/1 var(--font-heading);letter-spacing:.1em;color:color-mix(in srgb,var(--color-text) 45%,transparent)">{{ pd.sku }}</span>
+        <div style="color:var(--color-accent)" dangerouslySetInnerHTML="{{ pd.iconBig }}"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <span style="font:600 11px/1 var(--font-heading);letter-spacing:.14em;text-transform:uppercase;color:var(--color-accent)">{{ pd.catLabel }}</span>
+        <h1 style="margin:0;font-size:38px;text-transform:uppercase;line-height:1">{{ pd.name }}</h1>
+        <span style="font-size:15px;color:color-mix(in srgb,var(--color-text) 65%,transparent)">{{ pd.line }}</span>
+        <div style="display:flex;align-items:center;gap:7px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--color-accent)" stroke="none"><path d="M12 2l2.9 6.3 6.9.7-5.1 4.6 1.4 6.8L12 17.8 5.9 20.4l1.4-6.8L2.2 9l6.9-.7z"></path></svg>
+          <span style="font:600 15px/1 var(--font-heading)">{{ pd.rating }}</span>
+          <span style="font-size:13px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ pd.basedOn }}</span>
+        </div>
+        <p style="margin:0;font-size:15px;line-height:1.6;color:color-mix(in srgb,var(--color-text) 78%,transparent)">{{ pd.desc }}</p>
+        <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px">
+          <span style="font:600 40px/1 var(--font-heading);color:{{ pd.priceColorBig }}">{{ pd.priceLabel }}</span>
+          <sc-if value="{{ pd.hasSale }}" hint-placeholder-val="{{ false }}"><span style="font-size:18px;text-decoration:line-through;color:color-mix(in srgb,var(--color-text) 42%,transparent)">{{ pd.oldPriceLabel }}</span></sc-if>
+          <span style="font-size:13px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ pd.taxNote }}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:7px;font-size:13px;color:{{ pd.stockColor }}">
+          <span style="width:8px;height:8px;border-radius:50%;background:{{ pd.stockColor }}"></span>{{ pd.stockLabel }}
+        </div>
+        <sc-if value="{{ pd.hasFinishes }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:9px;margin-top:2px">
+          <div style="display:flex;gap:8px;align-items:baseline">
+            <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ finishWord }}</span>
+            <span style="font-size:14px;color:var(--color-text)">{{ pd.finishLabel }}</span>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <sc-for list="{{ pd.finishes }}" as="fn" hint-placeholder-count="3">
+              <button type="button" onClick="{{ fn.onSelect }}" title="{{ fn.label }}" aria-label="{{ fn.label }}" style="width:40px;height:40px;padding:0;cursor:pointer;background:{{ fn.sw }};border:1px solid var(--color-divider);box-shadow:{{ fn.ring }}"></button>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+        <div style="display:flex;gap:12px;align-items:stretch;margin-top:6px">
+          <div style="display:flex;align-items:center;border:1px solid var(--color-divider)">
+            <button type="button" class="btn" onClick="{{ decDetail }}" style="border:0;width:44px;height:46px" aria-label="minus"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+            <span style="min-width:40px;text-align:center;font:600 18px/1 var(--font-heading)">{{ detailQty }}</span>
+            <button type="button" class="btn" onClick="{{ incDetail }}" style="border:0;width:44px;height:46px" aria-label="plus"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+          </div>
+          <button type="button" class="btn btn-primary" onClick="{{ addDetail }}" style="flex:1;height:46px;font-size:15px;letter-spacing:.02em;gap:8px;opacity:{{ pd.addDisabledOpacity }};pointer-events:{{ pd.addPointer }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle><path d="M2 3h2.5l2.2 12.4a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 7H6"></path></svg>{{ addToCartWord }}</button>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:2px">
+          <button type="button" class="btn btn-secondary" style="flex:1;gap:7px" onClick="{{ pd.onWish }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg>{{ pd.wishLabelD }}</button>
+          <button type="button" class="btn btn-secondary" style="flex:1;gap:7px" onClick="{{ pd.onCompareToggle }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4 3 8m4-4 4 4M17 20V4m0 16 4-4m-4 4-4-4"></path></svg>{{ pd.compareLabelD }}</button>
+        </div>
+        <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:color-mix(in srgb,var(--color-text) 62%,transparent)">
+          <span>✓ {{ deliveryNote }}</span><span>✓ {{ pd.stockLabel }}</span>
+        </div>
+      </div>
+    </div>
+
+    <section style="margin:48px 0 0">
+      <h2 style="margin:0 0 16px;font-size:24px;text-transform:uppercase">{{ specsHeading }}</h2>
+      <div class="blueprint" style="background:transparent">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <table class="table" style="margin:0">
+          <tbody>
+            <sc-for list="{{ pd.specs }}" as="s" hint-placeholder-count="4">
+              <tr><td style="width:38%;color:color-mix(in srgb,var(--color-text) 60%,transparent)">{{ s.label }}</td><td style="font-weight:500">{{ s.value }}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section style="margin:48px 0 0">
+      <h2 style="margin:0 0 18px;font-size:24px;text-transform:uppercase">{{ pd.reviewsWord }}</h2>
+      <sc-if value="{{ pd.hasReviews }}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">
+          <sc-for list="{{ pd.reviews }}" as="rv" hint-placeholder-count="2">
+            <div class="blueprint" style="background:transparent;padding:20px;display:flex;flex-direction:column;gap:8px">
+              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font:600 15px/1 var(--font-heading)">{{ rv.author }}</span>
+                <span style="font-size:14px;letter-spacing:1px"><span style="color:var(--color-accent)">{{ rv.starsOn }}</span><span style="color:color-mix(in srgb,var(--color-text) 22%,transparent)">{{ rv.starsOff }}</span></span>
+              </div>
+              <p style="margin:0;font-size:14px;line-height:1.5;color:color-mix(in srgb,var(--color-text) 75%,transparent)">{{ rv.text }}</p>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ pd.noReviews }}" hint-placeholder-val="{{ false }}">
+        <div class="blueprint" style="background:transparent;padding:28px;text-align:center"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><p style="margin:0;font-size:14px;color:color-mix(in srgb,var(--color-text) 60%,transparent)">{{ pd.noReviewsText }}</p></div>
+      </sc-if>
+    </section>
+
+    <section style="margin:48px 0 12px">
+      <h2 style="margin:0 0 18px;font-size:24px;text-transform:uppercase">{{ relatedHeading }}</h2>
+      <div class="gb-prodgrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px">
+        <sc-for list="{{ related }}" as="p" hint-placeholder-count="4">
+          <dc-import name="ProductCard" product="{{ p }}" hint-size="100%,360px"></dc-import>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+  </sc-if>
+
+  <!-- ══ CART ══ -->
+  <sc-if value="{{ isCart }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <h1 style="margin:0 0 22px;font-size:34px;text-transform:uppercase">{{ cartWord }}</h1>
+    <sc-if value="{{ cartEmpty }}" hint-placeholder-val="{{ false }}">
+      <div class="blueprint" style="padding:56px;text-align:center;background:transparent">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <p style="margin:0 0 20px;font-size:17px;color:color-mix(in srgb,var(--color-text) 62%,transparent)">{{ emptyCartText }}</p>
+        <button type="button" class="btn btn-primary" onClick="{{ goHome }}" style="height:44px;padding-inline:22px">{{ continueShopping }}</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ cartFilled }}" hint-placeholder-val="{{ true }}">
+    <div class="gb-two" style="display:grid;grid-template-columns:1fr 340px;gap:28px;align-items:start">
+      <div class="blueprint" style="background:transparent">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+          <div style="display:flex;gap:16px;align-items:center;padding:16px;border-bottom:1px solid color-mix(in srgb,var(--color-text) 8%,transparent)">
+            <div style="width:76px;height:76px;flex:none;display:grid;place-items:center;border:1px solid var(--color-divider);background-color:var(--color-surface);color:var(--color-accent)" dangerouslySetInnerHTML="{{ l.iconSvg }}"></div>
+            <div style="flex:1;min-width:0">
+              <div onClick="{{ l.onView }}" style="cursor:pointer;font:600 17px/1 var(--font-heading);text-transform:uppercase">{{ l.name }}</div>
+              <div style="font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-top:4px">{{ l.catLabel }} · {{ l.sku }}</div>
+              <sc-if value="{{ l.hasFinish }}" hint-placeholder-val="{{ false }}"><div style="font-size:12px;color:var(--color-accent);margin-top:3px">{{ l.finishLabel }}</div></sc-if>
+              <div style="font-size:13px;color:color-mix(in srgb,var(--color-text) 60%,transparent);margin-top:4px">{{ l.unitLabel }}</div>
+            </div>
+            <div style="display:flex;align-items:center;border:1px solid var(--color-divider)">
+              <button type="button" class="btn" onClick="{{ l.onDec }}" style="border:0;width:34px;height:36px" aria-label="minus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+              <span style="min-width:34px;text-align:center;font:600 15px/1 var(--font-heading)">{{ l.qty }}</span>
+              <button type="button" class="btn" onClick="{{ l.onInc }}" style="border:0;width:34px;height:36px" aria-label="plus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+            </div>
+            <div style="width:110px;text-align:right;font:600 18px/1 var(--font-heading)">{{ l.lineLabel }}</div>
+            <button type="button" class="btn" onClick="{{ l.onRemove }}" aria-label="remove" style="border:0;width:36px;height:36px;color:color-mix(in srgb,var(--color-text) 55%,transparent)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"></path></svg></button>
+          </div>
+        </sc-for>
+      </div>
+      <div class="blueprint" style="background:transparent;padding:22px;display:flex;flex-direction:column;gap:14px;position:sticky;top:88px">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <span style="font:600 12px/1 var(--font-heading);letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ summaryWord }}</span>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span style="color:color-mix(in srgb,var(--color-text) 65%,transparent)">{{ subtotalWord }}</span><span>{{ subtotalLabel }}</span></div>
+        <sc-if value="{{ hasDiscount }}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between;font-size:14px;color:var(--color-accent)"><span>{{ discountWord }} · {{ promoCode }}</span><span>{{ discountLabel }}</span></div></sc-if>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span style="color:color-mix(in srgb,var(--color-text) 65%,transparent)">{{ deliveryWord }}</span><span>{{ deliveryLabel }}</span></div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <input class="input" value="{{ promoInput }}" onInput="{{ onPromoInput }}" placeholder="{{ promoPlaceholder }}" aria-label="{{ promoWord }}" style="flex:1;min-width:0;height:38px" />
+          <button type="button" class="btn btn-secondary" onClick="{{ onApplyPromo }}" style="height:38px">{{ applyWord }}</button>
+        </div>
+        <sc-if value="{{ promoApplied }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:var(--color-accent)">✓ {{ promoOkText }}</span></sc-if>
+        <sc-if value="{{ promoError }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:#c0392b">{{ promoErrText }}</span></sc-if>
+        <div style="height:1px;background:var(--color-divider);margin:2px 0"></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font:600 16px/1 var(--font-heading);text-transform:uppercase">{{ totalWord }}</span><span style="font:600 26px/1 var(--font-heading)">{{ totalLabel }}</span></div>
+        <button type="button" class="btn btn-primary btn-block" onClick="{{ goCheckout }}" style="height:46px;margin-top:6px">{{ checkoutWord }}</button>
+        <button type="button" class="btn btn-ghost" onClick="{{ goHome }}" style="justify-content:center">{{ continueShopping }}</button>
+      </div>
+    </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- ══ CHECKOUT ══ -->
+  <sc-if value="{{ isCheckout }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-bottom:14px">
+      <a href="javascript:void(0)" onClick="{{ goCart }}" style="text-decoration:none;color:inherit">{{ cartWord }}</a><span>/</span><span style="color:var(--color-text)">{{ checkoutWord }}</span>
+    </div>
+    <h1 style="margin:0 0 24px;font-size:34px;text-transform:uppercase">{{ checkoutWord }}</h1>
+    <div class="gb-two" style="display:grid;grid-template-columns:1fr 340px;gap:28px;align-items:start">
+      <form onSubmit="{{ onPlaceOrder }}" style="display:flex;flex-direction:column;gap:26px">
+        <div class="blueprint" style="background:transparent;padding:22px;display:flex;flex-direction:column;gap:14px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <span style="font:600 13px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">01 · {{ contactWord }}</span>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <label class="field"><label>{{ nameLabel }}</label><input class="input" required="{{ true }}" value="{{ f_name }}" onInput="{{ onFName }}" /></label>
+            <label class="field"><label>{{ phoneLabel }}</label><input class="input" required="{{ true }}" value="{{ f_phone }}" onInput="{{ onFPhone }}" placeholder="+380" /></label>
+          </div>
+          <label class="field"><label>{{ emailLabel }}</label><input class="input" type="email" value="{{ f_email }}" onInput="{{ onFEmail }}" /></label>
+        </div>
+        <div class="blueprint" style="background:transparent;padding:22px;display:flex;flex-direction:column;gap:14px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <span style="font:600 13px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">02 · {{ deliveryWord }}</span>
+          <div class="seg" role="group" style="width:100%">
+            <label class="seg-opt" style="flex:1;justify-content:center"><input type="radio" name="gb-ship" checked="{{ ship_np }}" onChange="{{ onShipNP }}" />{{ shipNP }}</label>
+            <label class="seg-opt" style="flex:1;justify-content:center"><input type="radio" name="gb-ship" checked="{{ ship_courier }}" onChange="{{ onShipCourier }}" />{{ shipCourier }}</label>
+            <label class="seg-opt" style="flex:1;justify-content:center"><input type="radio" name="gb-ship" checked="{{ ship_pickup }}" onChange="{{ onShipPickup }}" />{{ shipPickup }}</label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <label class="field"><label>{{ cityLabel }}</label><input class="input" value="{{ f_city }}" onInput="{{ onFCity }}" placeholder="Київ" /></label>
+            <label class="field"><label>{{ branchLabel }}</label><input class="input" value="{{ f_branch }}" onInput="{{ onFBranch }}" /></label>
+          </div>
+        </div>
+        <div class="blueprint" style="background:transparent;padding:22px;display:flex;flex-direction:column;gap:12px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <span style="font:600 13px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">03 · {{ paymentWord }}</span>
+          <label class="radio" style="padding:6px 0"><input type="radio" name="gb-pay" checked="{{ pay_card }}" onChange="{{ onPayCard }}" /><span class="dot"></span>{{ payCard }}</label>
+          <label class="radio" style="padding:6px 0"><input type="radio" name="gb-pay" checked="{{ pay_cash }}" onChange="{{ onPayCash }}" /><span class="dot"></span>{{ payCash }}</label>
+        </div>
+      </form>
+      <div class="blueprint" style="background:transparent;padding:22px;display:flex;flex-direction:column;gap:12px;position:sticky;top:88px">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <span style="font:600 12px/1 var(--font-heading);letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ summaryWord }}</span>
+        <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px">
+            <span style="color:color-mix(in srgb,var(--color-text) 72%,transparent)">{{ l.name }} × {{ l.qty }}</span>
+            <span style="white-space:nowrap">{{ l.lineLabel }}</span>
+          </div>
+        </sc-for>
+        <div style="height:1px;background:var(--color-divider);margin:4px 0"></div>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span style="color:color-mix(in srgb,var(--color-text) 65%,transparent)">{{ subtotalWord }}</span><span>{{ subtotalLabel }}</span></div>
+        <sc-if value="{{ hasDiscount }}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between;font-size:14px;color:var(--color-accent)"><span>{{ discountWord }} · {{ promoCode }}</span><span>{{ discountLabel }}</span></div></sc-if>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span style="color:color-mix(in srgb,var(--color-text) 65%,transparent)">{{ deliveryWord }}</span><span>{{ deliveryLabel }}</span></div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <input class="input" value="{{ promoInput }}" onInput="{{ onPromoInput }}" placeholder="{{ promoPlaceholder }}" aria-label="{{ promoWord }}" style="flex:1;min-width:0;height:38px" />
+          <button type="button" class="btn btn-secondary" onClick="{{ onApplyPromo }}" style="height:38px">{{ applyWord }}</button>
+        </div>
+        <sc-if value="{{ promoError }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:#c0392b">{{ promoErrText }}</span></sc-if>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><span style="font:600 16px/1 var(--font-heading);text-transform:uppercase">{{ totalWord }}</span><span style="font:600 26px/1 var(--font-heading)">{{ totalLabel }}</span></div>
+        <button type="button" class="btn btn-primary btn-block" onClick="{{ onPlaceOrder }}" style="height:46px;margin-top:6px">{{ placeOrderWord }}</button>
+        <span style="font-size:11px;color:color-mix(in srgb,var(--color-text) 50%,transparent);text-align:center">{{ demoNote }}</span>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ CONFIRMATION ══ -->
+  <sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:56px 0 40px;display:grid;place-items:center">
+    <div class="blueprint" style="background:transparent;max-width:560px;width:100%;padding:44px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px">
+      <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+      <div style="width:66px;height:66px;display:grid;place-items:center;border:1px solid var(--color-accent);color:var(--color-accent)"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div>
+      <h1 style="margin:6px 0 0;font-size:32px;text-transform:uppercase">{{ confirmTitle }}</h1>
+      <p style="margin:0;font-size:15px;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:42ch">{{ confirmSub }}</p>
+      <div style="display:flex;gap:28px;margin:10px 0;flex-wrap:wrap;justify-content:center">
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ orderNoWord }}</span><span style="font:600 22px/1 var(--font-heading);color:var(--color-accent)">{{ orderNo }}</span></div>
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ totalWord }}</span><span style="font:600 22px/1 var(--font-heading)">{{ orderTotal }}</span></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;justify-content:center">
+        <button type="button" class="btn btn-primary" onClick="{{ goHome }}" style="height:44px;padding-inline:24px">{{ continueShopping }}</button>
+        <button type="button" class="btn btn-secondary" onClick="{{ goOrders }}" style="height:44px;padding-inline:24px">{{ trackWord }}</button>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ BUNDLES ══ -->
+  <sc-if value="{{ isBundles }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-bottom:14px">
+      <a href="javascript:void(0)" onClick="{{ goHome }}" style="text-decoration:none;color:inherit">{{ homeWord }}</a><span>/</span><span style="color:var(--color-text)">{{ bundlesHeading }}</span>
+    </div>
+    <h1 style="margin:0 0 24px;font-size:34px;text-transform:uppercase">{{ bundlesHeading }}</h1>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px">
+      <sc-for list="{{ bundleList }}" as="b" hint-placeholder-count="3">
+        <div class="blueprint" style="background:transparent;padding:24px;display:flex;flex-direction:column;gap:14px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <span style="font:600 11px/1 var(--font-heading);letter-spacing:.12em;text-transform:uppercase;color:var(--color-accent)">{{ bundleGiftWord }}</span>
+          <h2 style="margin:0;font-size:24px;text-transform:uppercase">{{ b.title }}</h2>
+          <p style="margin:0;font-size:14px;color:color-mix(in srgb,var(--color-text) 70%,transparent)">{{ b.desc }}</p>
+          <span style="font:600 10px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 50%,transparent);margin-top:2px">{{ inSetWord }}</span>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <sc-for list="{{ b.items }}" as="it" hint-placeholder-count="3">
+              <div style="display:flex;gap:10px;align-items:center">
+                <div style="width:38px;height:38px;flex:none;display:grid;place-items:center;border:1px solid var(--color-divider);background-color:var(--color-surface);color:var(--color-accent)" dangerouslySetInnerHTML="{{ it.iconSvg }}"></div>
+                <div><div style="font:600 14px/1 var(--font-heading);text-transform:uppercase">{{ it.name }}</div><div style="font-size:11px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ it.catLabel }}</div></div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px">
+            <span style="font:600 28px/1 var(--font-heading)">{{ b.priceLabel }}</span>
+            <span style="font-size:14px;text-decoration:line-through;color:color-mix(in srgb,var(--color-text) 45%,transparent)">{{ b.origLabel }}</span>
+          </div>
+          <span class="tag tag-accent" style="align-self:flex-start">{{ saveWord }} {{ b.saveLabel }}</span>
+          <button type="button" class="btn btn-primary btn-block" onClick="{{ b.onAdd }}" style="height:44px">{{ addBundleWord }}</button>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ WISHLIST ══ -->
+  <sc-if value="{{ isWishlist }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-bottom:14px">
+      <a href="javascript:void(0)" onClick="{{ goHome }}" style="text-decoration:none;color:inherit">{{ homeWord }}</a><span>/</span><span style="color:var(--color-text)">{{ wishHeading }}</span>
+    </div>
+    <h1 style="margin:0 0 22px;font-size:34px;text-transform:uppercase">{{ wishHeading }}</h1>
+    <sc-if value="{{ wishEmptyFlag }}" hint-placeholder-val="{{ true }}">
+      <div class="blueprint" style="padding:56px;text-align:center;background:transparent">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <p style="margin:0 0 20px;font-size:17px;color:color-mix(in srgb,var(--color-text) 62%,transparent)">{{ wishEmptyText }}</p>
+        <button type="button" class="btn btn-primary" onClick="{{ goHome }}" style="height:44px;padding-inline:22px">{{ continueShopping }}</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ wishHasFlag }}" hint-placeholder-val="{{ false }}">
+      <div class="gb-prodgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px">
+        <sc-for list="{{ wishProducts }}" as="p" hint-placeholder-count="3"><dc-import name="ProductCard" product="{{ p }}" hint-size="100%,400px"></dc-import></sc-for>
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- ══ COMPARE ══ -->
+  <sc-if value="{{ isCompare }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <h1 style="margin:0 0 22px;font-size:34px;text-transform:uppercase">{{ compareHeading }}</h1>
+    <sc-if value="{{ compareEmptyFlag }}" hint-placeholder-val="{{ true }}">
+      <div class="blueprint" style="padding:56px;text-align:center;background:transparent">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <p style="margin:0;font-size:16px;color:color-mix(in srgb,var(--color-text) 62%,transparent)">{{ compareEmptyText }}</p>
+      </div>
+    </sc-if>
+    <sc-if value="{{ compareHas }}" hint-placeholder-val="{{ false }}">
+      <div class="blueprint" style="background:transparent;overflow-x:auto">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <table class="table" style="min-width:520px;margin:0">
+          <thead><tr>
+            <th style="width:120px"></th>
+            <sc-for list="{{ compareHeaders }}" as="h" hint-placeholder-count="2">
+              <th style="vertical-align:top;padding:12px">
+                <div style="display:flex;flex-direction:column;gap:8px;min-width:150px">
+                  <div style="width:100%;aspect-ratio:4/3;display:grid;place-items:center;border:1px solid var(--color-divider);background-color:var(--color-surface);color:var(--color-accent)" dangerouslySetInnerHTML="{{ h.iconSvg }}"></div>
+                  <div onClick="{{ h.onView }}" style="cursor:pointer;font:600 16px/1 var(--font-heading);text-transform:uppercase;color:var(--color-text)">{{ h.name }}</div>
+                  <div style="font:600 16px/1 var(--font-heading);color:var(--color-text)">{{ h.priceLabel }}</div>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="btn btn-primary" style="flex:1" onClick="{{ h.onAdd }}">{{ addToCartWordC }}</button>
+                    <button type="button" class="btn btn-secondary btn-icon" aria-label="remove" onClick="{{ h.onRemove }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+                  </div>
+                </div>
+              </th>
+            </sc-for>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{ compareRows }}" as="r" hint-placeholder-count="5">
+              <tr>
+                <td style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ r.label }}</td>
+                <sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="2"><td style="font-size:14px">{{ c.value }}</td></sc-for>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- ══ STORES ══ -->
+  <sc-if value="{{ isStores }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <h1 style="margin:0 0 8px;font-size:34px;text-transform:uppercase">{{ storesHeading }}</h1>
+    <p style="margin:0 0 20px;max-width:60ch;font-size:15px;color:color-mix(in srgb,var(--color-text) 68%,transparent)">{{ storesIntro }}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px">
+      <sc-for list="{{ cityChips }}" as="c" hint-placeholder-count="5">
+        <button type="button" onClick="{{ c.onClick }}" style="padding:7px 14px;border:1px solid var(--color-divider);background:{{ c.bg }};color:{{ c.color }};cursor:pointer;font:600 13px/1 var(--font-heading)">{{ c.label }}</button>
+      </sc-for>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px">
+      <sc-for list="{{ storeCards }}" as="s" hint-placeholder-count="4">
+        <div class="blueprint" style="background:transparent;padding:22px;display:flex;flex-direction:column;gap:10px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">{{ s.city }}</span>
+          <h3 style="margin:0;font-size:20px;text-transform:uppercase">{{ s.name }}</h3>
+          <div style="display:flex;gap:8px;align-items:flex-start;font-size:14px;color:color-mix(in srgb,var(--color-text) 68%,transparent)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg>
+            <span>{{ s.addr }}</span>
+          </div>
+          <div style="font-size:13px;color:color-mix(in srgb,var(--color-text) 68%,transparent);border-top:1px solid var(--color-divider);padding-top:10px;margin-top:2px">{{ phoneWord }}: {{ s.phone }}</div>
+          <div style="font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ hoursWord }}: {{ s.hours }}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ WARRANTY ══ -->
+  <sc-if value="{{ isWarranty }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <h1 style="margin:0 0 18px;font-size:34px;text-transform:uppercase">{{ warrantyHeading }}</h1>
+    <sc-if value="{{ warrantyFormFlag }}" hint-placeholder-val="{{ true }}">
+      <p style="max-width:60ch;margin:0 0 22px;font-size:15px;color:color-mix(in srgb,var(--color-text) 68%,transparent)">{{ warrantyIntro }}</p>
+      <form onSubmit="{{ onWarrantySubmit }}" class="blueprint" style="background:transparent;padding:24px;max-width:640px;display:flex;flex-direction:column;gap:16px">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <label class="field"><label>{{ wProductLabel }}</label>
+          <select class="input" value="{{ w_product }}" onChange="{{ onWProduct }}" required="{{ true }}">
+            <option value="">{{ chooseWord }}</option>
+            <sc-for list="{{ warrantyProducts }}" as="wp" hint-placeholder-count="3"><option value="{{ wp.value }}">{{ wp.label }}</option></sc-for>
+          </select>
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <label class="field"><label>{{ wSerialLabel }}</label><input class="input" value="{{ w_serial }}" onInput="{{ onWSerial }}" required="{{ true }}" /></label>
+          <label class="field"><label>{{ wDateLabel }}</label><input class="input" type="date" value="{{ w_date }}" onInput="{{ onWDate }}" /></label>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <label class="field"><label>{{ nameLabel }}</label><input class="input" value="{{ w_name }}" onInput="{{ onWName }}" required="{{ true }}" /></label>
+          <label class="field"><label>{{ emailLabel }}</label><input class="input" type="email" value="{{ w_email }}" onInput="{{ onWEmail }}" required="{{ true }}" /></label>
+        </div>
+        <label class="field"><label>{{ wDealerLabel }}</label><input class="input" value="{{ w_dealer }}" onInput="{{ onWDealer }}" /></label>
+        <button type="submit" class="btn btn-primary" style="height:46px;align-self:flex-start;padding-inline:24px">{{ registerWord }}</button>
+      </form>
+    </sc-if>
+    <sc-if value="{{ warrantyDoneFlag }}" hint-placeholder-val="{{ false }}">
+      <div class="blueprint" style="background:transparent;max-width:560px;padding:40px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="width:60px;height:60px;display:grid;place-items:center;border:1px solid var(--color-accent);color:var(--color-accent)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div>
+        <h2 style="margin:6px 0 0;font-size:28px;text-transform:uppercase">{{ warrantyDoneWord }}</h2>
+        <p style="margin:0;font-size:14px;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:42ch">{{ warrantySub }}</p>
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ warrantyNoWord }}</span><span style="font:600 22px/1 var(--font-heading);color:var(--color-accent)">{{ warrantyNoVal }}</span></div>
+        <button type="button" class="btn btn-secondary" onClick="{{ registerAnother }}" style="margin-top:6px">{{ registerAnotherWord }}</button>
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- ══ ORDERS / TRACKING ══ -->
+  <sc-if value="{{ isOrders }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:24px 0 12px">
+    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent);margin-bottom:14px">
+      <a href="javascript:void(0)" onClick="{{ goHome }}" style="text-decoration:none;color:inherit">{{ homeWord }}</a><span>/</span><span style="color:var(--color-text)">{{ ordersHeading }}</span>
+    </div>
+    <h1 style="margin:0 0 18px;font-size:34px;text-transform:uppercase">{{ ordersHeading }}</h1>
+    <sc-if value="{{ ordersEmptyFlag }}" hint-placeholder-val="{{ true }}">
+      <div class="blueprint" style="padding:56px;text-align:center;background:transparent">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <p style="margin:0 0 20px;font-size:17px;color:color-mix(in srgb,var(--color-text) 62%,transparent)">{{ ordersEmptyText }}</p>
+        <button type="button" class="btn btn-primary" onClick="{{ goHome }}" style="height:44px;padding-inline:22px">{{ continueShopping }}</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ ordersHasFlag }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:18px;max-width:760px">
+        <div style="max-width:340px"><input class="input" value="{{ trackInput }}" onInput="{{ onTrackInput }}" placeholder="{{ trackPlaceholder }}" aria-label="{{ trackWord }}" /></div>
+        <sc-for list="{{ orderCards }}" as="o" hint-placeholder-count="2">
+          <div class="blueprint" style="background:transparent;padding:24px;display:flex;flex-direction:column;gap:16px">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+              <div style="display:flex;flex-direction:column;gap:2px"><span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 50%,transparent)">{{ orderWord }}</span><span style="font:600 20px/1 var(--font-heading);color:var(--color-accent)">{{ o.no }}</span></div>
+              <div style="display:flex;flex-direction:column;gap:2px;text-align:right"><span style="font-size:12px;color:color-mix(in srgb,var(--color-text) 50%,transparent)">{{ o.date }} · {{ o.shipLabel }}</span><span style="font:600 18px/1 var(--font-heading)">{{ o.totalLabel }}</span></div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:0">
+              <sc-for list="{{ o.steps }}" as="s" hint-placeholder-count="4">
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative">
+                  <div style="width:26px;height:26px;border-radius:50%;background:{{ s.dotBg }};border:1px solid var(--color-accent);display:grid;place-items:center;color:{{ s.dotColor }};z-index:1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div>
+                  <span style="font-size:11px;text-align:center;color:color-mix(in srgb,var(--color-text) 65%,transparent)">{{ s.label }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid var(--color-divider);padding-top:14px">
+              <sc-for list="{{ o.items }}" as="it" hint-placeholder-count="2">
+                <div style="display:flex;align-items:center;gap:8px"><div style="width:34px;height:34px;flex:none;display:grid;place-items:center;border:1px solid var(--color-divider);background-color:var(--color-surface);color:var(--color-accent)" dangerouslySetInnerHTML="{{ it.iconSvg }}"></div><span style="font-size:13px">{{ it.label }}</span></div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <sc-if value="{{ noMatchFlag }}" hint-placeholder-val="{{ false }}"><p style="font-size:14px;color:color-mix(in srgb,var(--color-text) 60%,transparent)">{{ noMatchText }}</p></sc-if>
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  </div>
+  </main>
+
+  <!-- ══ COMPARE BAR ══ -->
+  <sc-if value="{{ compareShown }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;left:24px;bottom:24px;z-index:52;display:flex;align-items:center;gap:16px;background:var(--color-bg);border:1px solid var(--color-divider);box-shadow:var(--shadow-lg);padding:12px 16px">
+      <span style="font-size:14px;font-weight:500">{{ compareBarText }}</span>
+      <button type="button" class="btn btn-primary" onClick="{{ goCompare }}">{{ compareWord }}</button>
+      <button type="button" class="btn btn-ghost" onClick="{{ clearCompare }}">{{ clearWord }}</button>
+    </div>
+  </sc-if>
+
+  <!-- ══ FOOTER ══ -->
+  <footer style="border-top:1px solid var(--color-divider);margin-top:40px;background:var(--color-bg)">
+    <div style="max-width:1240px;margin:0 auto;padding:34px 24px;display:flex;justify-content:space-between;gap:40px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:8px;max-width:34ch">
+        <span style="font:600 22px/1 var(--font-heading);letter-spacing:.14em">GEBERIT</span>
+        <span style="font-size:12px;color:color-mix(in srgb,var(--color-text) 55%,transparent)">{{ footerTagline }}</span>
+      </div>
+      <div style="display:flex;gap:44px;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 50%,transparent)">{{ shopWord }}</span>
+          <a href="javascript:void(0)" onClick="{{ goBundles }}" style="font-size:13px;text-decoration:none;color:var(--color-text)">{{ bundlesWord }}</a>
+          <a href="javascript:void(0)" onClick="{{ goWishlist }}" style="font-size:13px;text-decoration:none;color:var(--color-text)">{{ wishWord }}</a>
+          <a href="javascript:void(0)" onClick="{{ goCompare }}" style="font-size:13px;text-decoration:none;color:var(--color-text)">{{ compareWord }}</a>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <span style="font:600 11px/1 var(--font-heading);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--color-text) 50%,transparent)">Geberit</span>
+          <a href="javascript:void(0)" onClick="{{ goStores }}" style="font-size:13px;text-decoration:none;color:var(--color-text)">{{ storesWord }}</a>
+          <a href="javascript:void(0)" onClick="{{ goOrders }}" style="font-size:13px;text-decoration:none;color:var(--color-text)">{{ ordersWord }}</a>
+          <a href="javascript:void(0)" onClick="{{ goWarranty }}" style="font-size:13px;text-decoration:none;color:var(--color-text)">{{ warrantyWord }}</a>
+        </div>
+      </div>
+    </div>
+    <div style="max-width:1240px;margin:0 auto;padding:0 24px 26px;font-size:12px;color:color-mix(in srgb,var(--color-text) 50%,transparent)">{{ footerNote }}</div>
+  </footer>
+
+  <!-- ══ TOAST ══ -->
+  <sc-if value="{{ toastShown }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;background:var(--color-accent-900);color:var(--color-bg);padding:13px 20px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-lg);animation:gb-toast-in .25s ease">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+      <span style="font-size:14px">{{ toastText }}</span>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1240,&quot;height&quot;:900}}">
+const ICONS = {
+  flush: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1"/><rect x="8" y="8" width="3" height="8" rx="1.5"/><rect x="13" y="8" width="3" height="8" rx="1.5"/></svg>',
+  frames: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="12" y1="9" x2="12" y2="21"/><line x1="4" y1="3" x2="20" y2="9"/></svg>',
+  wc: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h8v5H6z"/><path d="M5 9h10a5 5 0 0 1-4 5v3h-2v-3a5 5 0 0 1-4-5z"/></svg>',
+  basin: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v1a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M12 11V6a2 2 0 0 1 2-2h2"/></svg>',
+  shower: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3"/><path d="M6 9a6 6 0 0 1 12 0z"/><line x1="9" y1="13" x2="9" y2="15"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="15" y1="13" x2="15" y2="15"/></svg>',
+  piping: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="4" height="4"/><rect x="14" y="14" width="4" height="4"/><path d="M6 9h6a4 4 0 0 1 4 4v1"/></svg>',
+  small: (c) => (ICONS[c] || '').replace(/width="30" height="30"/, 'width="34" height="34"'),
+  big: (c) => (ICONS[c] || '').replace(/width="30" height="30"/, 'width="150" height="150"').replace(/stroke-width="1.4"/, 'stroke-width="1"'),
+};
+const TR = {
+  ua: { shop:'Онлайн-магазин', cart:'Кошик', find:'Знайти', home:'Головна', search:'Пошук виробів…', heroSearch:'Артикул або назва виробу…',
+    heroKicker:'Сантехніка Geberit · Офіційний магазин', heroTitle:'Опануйте воду у власній ванній',
+    heroSub:'Оригінальні інсталяції, змивні клавіші, унітази-біде та системи Geberit — з доставкою по Україні та довічною гарантією на кераміку.',
+    trust1:'Оригінальна продукція', trust2:'Доставка по Україні',
+    catsHeading:'Категорії виробів', featuredHeading:'Популярні вироби', categoriesWord:'Категорії', price:'Ціна',
+    promoKicker:'Акційні комплекти', promoTitle:'Інсталяція + клавіша у комплекті', promoSub:'Готові рішення Geberit Duofix зі змивними клавішами Sigma — вигідніше, ніж окремо.', promoCta:'Переглянути акції',
+    sort:'Сортування', sortPopular:'За популярністю', sortPriceAsc:'Ціна: спочатку дешевші', sortPriceDesc:'Ціна: спочатку дорожчі',
+    results:(n)=>n+' '+plur(n,'виріб','вироби','виробів'), empty:'За вашим запитом виробів не знайдено.',
+    details:'Детальніше', addToCart:'Додати в кошик', taxNote:'з ПДВ', stock:'В наявності', delivery:'Доставка 1–3 дні', finishW:'Оздоблення',
+    specs:'Технічні характеристики', related:'Схожі вироби', summary:'Разом', subtotal:'Товари', deliveryW:'Доставка', total:'До сплати',
+    checkout:'Оформити замовлення', continue:'Продовжити покупки', emptyCart:'У кошику поки порожньо.',
+    contact:'Контактні дані', name:'Ім’я та прізвище', phone:'Телефон', email:'E-mail', city:'Місто', branch:'Відділення / адреса',
+    shipNP:'Нова Пошта', shipCourier:'Кур’єр', shipPickup:'Самовивіз', payment:'Оплата', payCard:'Оплата карткою онлайн', payCash:'Готівкою при отриманні',
+    placeOrder:'Підтвердити замовлення', demoNote:'Це демонстраційний прототип — оплата не стягується.',
+    confirmTitle:'Замовлення прийнято', confirmSub:'Дякуємо! Ми зв’яжемося з вами для підтвердження доставки найближчим часом.', orderNo:'Номер замовлення',
+    added:'Додано в кошик', free:'Безкоштовно', footerTagline:'Официальний онлайн-магазин сантехнічних систем Geberit в Україні.', footerNote:'© 2026 Geberit · Демо-прототип',
+    wishW:'Обране', compareW:'Порівняння', storesW:'Магазини', bundlesW:'Акційні комплекти', warrantyW:'Гарантія',
+    compareAdd:'Порівняти', compareRemove:'Прибрати', addBundle:'Додати комплект', save:'Економія', inSet:'У комплекті', bundleGift:'Готовий комплект',
+    wishEmpty:'У списку обраного поки порожньо.', compareEmpty:'Додайте щонайменше два товари, щоб порівняти характеристики.',
+    compareBar:(n)=>n+' '+plur(n,'товар','товари','товарів')+' у порівнянні', viewCart:'Переглянути кошик', clearW:'Очистити', removeW:'Видалити',
+    popularQ:'Популярні запити', recentQ:'Останні запити', miniEmpty:'Кошик порожній',
+    storesIntro:'Оберіть місто, щоб знайти найближчий шоурум Geberit та офіційного дилера.', storeHours:'Пн–Сб 10:00–20:00', hoursW:'Графік', phoneW:'Телефон', allCities:'Усі міста',
+    warrantyIntro:'Зареєструйте керамічний виріб Geberit, щоб активувати довічну гарантію.', filtersW:'Характеристики', resetFilters:'Скинути фільтри',
+    promoW:'Промокод', promoPh:'Введіть промокод', applyW:'Застосувати', discountW:'Знижка', promoErr:'Промокод недійсний', promoOk:'Промокод застосовано',
+    ordersW:'Мої замовлення', reviewsW:'Відгуки', writeReviewW:'Написати відгук', noReviewsW:'Відгуків поки немає. Станьте першим!', basedOnW:(n)=>'на основі '+n+' '+plur(n,'відгуку','відгуків','відгуків'),
+    trackW:'Відстежити замовлення', trackPh:'Номер замовлення (GB-…)', ordersEmpty:'У вас поки немає замовлень.', orderW:'Замовлення', statusW:'Статус', outOfStockW:'Немає в наявності', preorderW:'Під замовлення',
+    steps:['Прийнято','Комплектується','Відправлено','Доставлено'],
+    wProduct:'Виріб', wSerial:'Артикул / серійний номер', wDate:'Дата купівлі', wDealer:'Продавець / магазин', chooseW:'Оберіть виріб',
+    registerW:'Зареєструвати гарантію', warrantyDone:'Гарантію зареєстровано', warrantyNoW:'Номер реєстрації', warrantySub:'Дякуємо! Вашу довічну гарантію на кераміку Geberit активовано.', registerAnotherW:'Зареєструвати інший виріб',
+    perM:'/м' },
+  en: { shop:'Online store', cart:'Cart', find:'Search', home:'Home', search:'Search products…', heroSearch:'Article no. or product name…',
+    heroKicker:'Geberit sanitary · Official store', heroTitle:'Master water in your own bathroom',
+    heroSub:'Original Geberit installation frames, flush plates, shower toilets and systems — delivered across Ukraine, with a lifetime warranty on ceramics.',
+    trust1:'Genuine products', trust2:'Delivery across Ukraine',
+    catsHeading:'Product categories', featuredHeading:'Popular products', categoriesWord:'Categories', price:'Price',
+    promoKicker:'Promo bundles', promoTitle:'Frame + plate, bundled', promoSub:'Ready-made Geberit Duofix sets with Sigma flush plates — better value than buying separately.', promoCta:'View promos',
+    sort:'Sort', sortPopular:'By popularity', sortPriceAsc:'Price: low to high', sortPriceDesc:'Price: high to low',
+    results:(n)=>n+' '+(n===1?'product':'products'), empty:'No products match your search.',
+    details:'Details', addToCart:'Add to cart', taxNote:'incl. VAT', stock:'In stock', delivery:'Delivery in 1–3 days', finishW:'Finish',
+    specs:'Technical specifications', related:'Related products', summary:'Summary', subtotal:'Items', deliveryW:'Delivery', total:'Total',
+    checkout:'Checkout', continue:'Continue shopping', emptyCart:'Your cart is empty for now.',
+    contact:'Contact details', name:'Full name', phone:'Phone', email:'E-mail', city:'City', branch:'Branch / address',
+    shipNP:'Nova Poshta', shipCourier:'Courier', shipPickup:'Pickup', payment:'Payment', payCard:'Pay by card online', payCash:'Cash on delivery',
+    placeOrder:'Confirm order', demoNote:'This is a demo prototype — no payment is charged.',
+    confirmTitle:'Order received', confirmSub:'Thank you! We will contact you shortly to confirm delivery.', orderNo:'Order number',
+    added:'Added to cart', free:'Free', footerTagline:'The official Geberit sanitary systems online store in Ukraine.', footerNote:'© 2026 Geberit · Demo prototype',
+    wishW:'Wishlist', compareW:'Compare', storesW:'Stores', bundlesW:'Promo bundles', warrantyW:'Warranty',
+    compareAdd:'Compare', compareRemove:'Remove', addBundle:'Add bundle', save:'You save', inSet:'In this set', bundleGift:'Ready-made set',
+    wishEmpty:'Your wishlist is empty for now.', compareEmpty:'Add at least two products to compare their specifications.',
+    compareBar:(n)=>n+' '+(n===1?'product':'products')+' in compare', viewCart:'View cart', clearW:'Clear', removeW:'Remove',
+    popularQ:'Popular searches', recentQ:'Recent searches', miniEmpty:'Your cart is empty',
+    storesIntro:'Pick a city to find your nearest Geberit showroom and authorised dealer.', storeHours:'Mon–Sat 10:00–20:00', hoursW:'Hours', phoneW:'Phone', allCities:'All cities',
+    warrantyIntro:'Register a Geberit ceramic product to activate its lifetime warranty.', filtersW:'Characteristics', resetFilters:'Reset filters',
+    promoW:'Promo code', promoPh:'Enter promo code', applyW:'Apply', discountW:'Discount', promoErr:'Invalid promo code', promoOk:'Promo code applied',
+    ordersW:'My orders', reviewsW:'Reviews', writeReviewW:'Write a review', noReviewsW:'No reviews yet. Be the first!', basedOnW:(n)=>'based on '+n+' review'+(n===1?'':'s'),
+    trackW:'Track order', trackPh:'Order number (GB-…)', ordersEmpty:'You have no orders yet.', orderW:'Order', statusW:'Status', outOfStockW:'Out of stock', preorderW:'Pre-order',
+    steps:['Received','Packing','Shipped','Delivered'],
+    wProduct:'Product', wSerial:'Article / serial number', wDate:'Purchase date', wDealer:'Dealer / store', chooseW:'Choose a product',
+    registerW:'Register warranty', warrantyDone:'Warranty registered', warrantyNoW:'Registration number', warrantySub:'Thank you! Your Geberit lifetime ceramic warranty is now active.', registerAnotherW:'Register another product',
+    perM:'/m' },
+};
+function plur(n,a,b,c){ n=Math.abs(n)%100; const n1=n%10; if(n>10&&n<20)return c; if(n1>1&&n1<5)return b; if(n1===1)return a; return c; }
+
+const CATS = [
+  { id:'flush',  ua:'Змивні клавіші',    en:'Flush plates' },
+  { id:'frames', ua:'Інсталяції Duofix',  en:'Installation frames' },
+  { id:'wc',     ua:'Унітази та біде',    en:'Toilets & bidets' },
+  { id:'basin',  ua:'Місце для вмивання', en:'Washbasins & taps' },
+  { id:'shower', ua:'Душ та водовідведення', en:'Showers & drainage' },
+  { id:'piping', ua:'Трубопровідні системи', en:'Piping systems' },
+];
+
+function sp(k,v){ return { k, v }; }
+const PRODUCTS = [
+  { id:'sigma50', cat:'flush', sku:'115.788.11', price:6490, pop:98, badge:'new',
+    finishes:[{ua:'Хром глянець',en:'Gloss chrome',sw:'linear-gradient(135deg,#e8ebee,#a9b0b8 55%,#d5d9dd)'},{ua:'Хром мат',en:'Matt chrome',sw:'linear-gradient(135deg,#cfd3d7,#a3a8ad)'},{ua:'Чорний мат',en:'Matt black',sw:'#2b2b2d'},{ua:'Білий альпін',en:'Alpine white',sw:'#f4f4f5'}],
+    line:{ua:'Металева змивна клавіша, подвійний змив',en:'Metal dual-flush plate'},
+    desc:{ua:'Клавіша Sigma50 з індивідуальним дизайном: змінні накладки, метал і скло. Подвійний змив 3/6 л.',en:'Sigma50 with customisable design: interchangeable covers in metal and glass. Dual flush 3/6 L.'},
+    specs:[sp('material',{ua:'Метал / скло',en:'Metal / glass'}),sp('color',{ua:'Хром глянець',en:'Gloss chrome'}),sp('mount',{ua:'Прихований, до Duofix',en:'Concealed, for Duofix'}),sp('warranty',{ua:'5 років',en:'5 years'})] },
+  { id:'sigma30', cat:'flush', sku:'115.883.KJ', price:2190, pop:95, badge:null,
+    finishes:[{ua:'Білий',en:'White',sw:'#f4f4f5'},{ua:'Хром глянець',en:'Gloss chrome',sw:'linear-gradient(135deg,#e8ebee,#a9b0b8 55%,#d5d9dd)'},{ua:'Чорний',en:'Black',sw:'#2b2b2d'}],
+    line:{ua:'Класична подвійна клавіша',en:'Classic dual-flush plate'},
+    desc:{ua:'Найпопулярніша клавіша Geberit. Подвійний змив, легке чищення, широка сумісність.',en:'The most popular Geberit plate. Dual flush, easy cleaning, wide compatibility.'},
+    specs:[sp('material',{ua:'Пластик',en:'Plastic'}),sp('color',{ua:'Білий / хром',en:'White / chrome'}),sp('mount',{ua:'Прихований, до Duofix',en:'Concealed, for Duofix'}),sp('warranty',{ua:'5 років',en:'5 years'})] },
+  { id:'omega20', cat:'flush', sku:'115.085.KK', price:2690, pop:80, badge:null,
+    finishes:[{ua:'Хром мат',en:'Matt chrome',sw:'linear-gradient(135deg,#cfd3d7,#a3a8ad)'},{ua:'Чорний',en:'Black',sw:'#2b2b2d'},{ua:'Білий',en:'White',sw:'#f4f4f5'}],
+    line:{ua:'Клавіша для інсталяції Omega',en:'Plate for Omega installation'},
+    desc:{ua:'Компактна клавіша Omega20 для монтажу зверху або спереду. Мінімалістичний дизайн.',en:'Compact Omega20 plate for top or front actuation. Minimalist design.'},
+    specs:[sp('material',{ua:'Пластик / метал',en:'Plastic / metal'}),sp('color',{ua:'Хром мат',en:'Matt chrome'}),sp('mount',{ua:'До Omega, 12 см',en:'For Omega, 12 cm'}),sp('warranty',{ua:'5 років',en:'5 years'})] },
+  { id:'duofix112', cat:'frames', sku:'111.003.00', price:4290, pop:99, badge:'sale',
+    line:{ua:'Інсталяція для унітазу, 112 см',en:'Frame for WC, 112 cm'},
+    desc:{ua:'Geberit Duofix — універсальна інсталяція для підвісного унітазу з бачком Sigma 12 см. Оновлена конструкція 2025.',en:'Geberit Duofix — universal frame for wall-hung WC with a 12 cm Sigma cistern. Updated 2025 design.'},
+    specs:[sp('material',{ua:'Сталь, порошкове покриття',en:'Powder-coated steel'}),sp('size',{ua:'112 × 50 см',en:'112 × 50 cm'}),sp('mount',{ua:'До стіни / у нішу',en:'Wall / niche'}),sp('warranty',{ua:'10 років',en:'10 years'})] },
+  { id:'duofixbasic', cat:'frames', sku:'458.103.00', price:2990, pop:88, badge:null,
+    line:{ua:'Базова інсталяція, 112 см',en:'Basic frame, 112 cm'},
+    desc:{ua:'Geberit Duofix Basic — надійна економічна інсталяція для стандартного монтажу підвісного унітазу.',en:'Geberit Duofix Basic — a reliable, economical frame for standard wall-hung WC installation.'},
+    specs:[sp('material',{ua:'Сталь',en:'Steel'}),sp('size',{ua:'112 × 50 см',en:'112 × 50 cm'}),sp('mount',{ua:'До стіни',en:'Wall'}),sp('warranty',{ua:'10 років',en:'10 years'})] },
+  { id:'duofixbidet', cat:'frames', sku:'111.520.00', price:4990, pop:62, badge:null,
+    line:{ua:'Інсталяція для біде',en:'Frame for bidet'},
+    desc:{ua:'Монтажний елемент Geberit Duofix для підвісного біде з регулюванням по висоті.',en:'Geberit Duofix mounting element for a wall-hung bidet with height adjustment.'},
+    specs:[sp('material',{ua:'Сталь',en:'Steel'}),sp('size',{ua:'112 × 50 см',en:'112 × 50 cm'}),sp('mount',{ua:'До стіни',en:'Wall'}),sp('warranty',{ua:'10 років',en:'10 years'})] },
+  { id:'aqualba', cat:'wc', sku:'146.140.11', price:38900, pop:96, badge:'new',
+    line:{ua:'Унітаз-біде для початківців',en:'Shower toilet for beginners'},
+    desc:{ua:'Geberit AquaClean Alba — доступний унітаз-біде з функцією душу, регулюванням та дистанційним керуванням.',en:'Geberit AquaClean Alba — an affordable shower toilet with a spray function, adjustment and remote control.'},
+    specs:[sp('material',{ua:'Кераміка KeraTect',en:'KeraTect ceramic'}),sp('color',{ua:'Білий',en:'White'}),sp('mount',{ua:'Підвісний',en:'Wall-hung'}),sp('warranty',{ua:'Довічна на кераміку',en:'Lifetime on ceramic'})] },
+  { id:'aqmera', cat:'wc', sku:'146.212.11', price:115000, pop:70, badge:null,
+    line:{ua:'Унітаз-біде преміум-класу',en:'Premium shower toilet'},
+    desc:{ua:'Geberit AquaClean Mera Comfort — душ WhirlSpray, фен, підігрів сидіння, підсвітка орієнтації та автоматика.',en:'Geberit AquaClean Mera Comfort — WhirlSpray, dryer, heated seat, orientation light and full automation.'},
+    specs:[sp('material',{ua:'Кераміка KeraTect',en:'KeraTect ceramic'}),sp('color',{ua:'Білий / хром',en:'White / chrome'}),sp('mount',{ua:'Підвісний',en:'Wall-hung'}),sp('warranty',{ua:'Довічна на кераміку',en:'Lifetime on ceramic'})] },
+  { id:'icon-wc', cat:'wc', sku:'204.000.00', price:8490, pop:90, badge:null,
+    line:{ua:'Підвісний унітаз Rimfree',en:'Wall-hung Rimfree WC'},
+    desc:{ua:'Geberit iCon — підвісний унітаз без обідка (Rimfree) для гігієнічного та легкого чищення.',en:'Geberit iCon — a rimless (Rimfree) wall-hung WC for hygienic, easy cleaning.'},
+    specs:[sp('material',{ua:'Кераміка',en:'Ceramic'}),sp('color',{ua:'Білий',en:'White'}),sp('mount',{ua:'Підвісний, Rimfree',en:'Wall-hung, Rimfree'}),sp('warranty',{ua:'Довічна на кераміку',en:'Lifetime on ceramic'})] },
+  { id:'icon-basin', cat:'basin', sku:'124.060.00', price:7200, pop:85, badge:null,
+    line:{ua:'Умивальник 60 см',en:'Washbasin 60 cm'},
+    desc:{ua:'Geberit iCon — умивальник 60 см із тонкими краями та місцем під змішувач. Легко комбінувати з меблями.',en:'Geberit iCon — a 60 cm washbasin with thin edges and a tap ledge. Easy to pair with furniture.'},
+    specs:[sp('material',{ua:'Кераміка',en:'Ceramic'}),sp('size',{ua:'60 × 48 см',en:'60 × 48 cm'}),sp('color',{ua:'Білий',en:'White'}),sp('warranty',{ua:'Довічна на кераміку',en:'Lifetime on ceramic'})] },
+  { id:'variform', cat:'basin', sku:'500.771.01', price:9800, pop:68, badge:null,
+    line:{ua:'Накладна раковина, овал',en:'Countertop basin, oval'},
+    desc:{ua:'Geberit VariForm — накладна раковина овальної форми для встановлення на стільницю.',en:'Geberit VariForm — an oval countertop basin for mounting on a worktop.'},
+    specs:[sp('material',{ua:'Кераміка',en:'Ceramic'}),sp('size',{ua:'55 × 40 см',en:'55 × 40 cm'}),sp('color',{ua:'Білий',en:'White'}),sp('warranty',{ua:'Довічна на кераміку',en:'Lifetime on ceramic'})] },
+  { id:'brenta', cat:'basin', sku:'116.153.21', price:12400, pop:74, badge:null,
+    line:{ua:'Змішувач для умивальника',en:'Washbasin tap'},
+    desc:{ua:'Geberit Brenta — безконтактний змішувач з інфрачервоним сенсором для громадських та домашніх ванних.',en:'Geberit Brenta — a touchless tap with an infrared sensor for public and home bathrooms.'},
+    specs:[sp('material',{ua:'Латунь, хром',en:'Brass, chrome'}),sp('color',{ua:'Хром',en:'Chrome'}),sp('mount',{ua:'На умивальник',en:'Deck-mounted'}),sp('warranty',{ua:'5 років',en:'5 years'})] },
+  { id:'cleanline', cat:'shower', sku:'154.440.00', price:14900, pop:82, badge:'new',
+    finishes:[{ua:'Метал шліфований',en:'Brushed metal',sw:'linear-gradient(135deg,#d2d5d8,#b6babe 50%,#cbced1)'},{ua:'Полірований',en:'Polished',sw:'linear-gradient(135deg,#eef0f2,#c2c6ca)'}],
+    line:{ua:'Душовий канал, 30–90 см',en:'Shower channel, 30–90 cm'},
+    desc:{ua:'Geberit CleanLine60 — душовий канал під плитку з регульованою довжиною та легким доступом для чищення.',en:'Geberit CleanLine60 — a tileable shower channel with adjustable length and easy cleaning access.'},
+    specs:[sp('material',{ua:'Нержавіюча сталь',en:'Stainless steel'}),sp('size',{ua:'30–90 см',en:'30–90 cm'}),sp('color',{ua:'Метал шліфований',en:'Brushed metal'}),sp('warranty',{ua:'5 років',en:'5 years'})] },
+  { id:'setaplano', cat:'shower', sku:'154.281.11', price:21500, pop:58, badge:null,
+    line:{ua:'Душова поверхня',en:'Shower surface'},
+    desc:{ua:'Geberit Setaplano — тонка душова поверхня врівень з підлогою, приємна на дотик, антиковзка.',en:'Geberit Setaplano — a thin, floor-level shower surface, pleasant to the touch and anti-slip.'},
+    specs:[sp('material',{ua:'Мінеральний матеріал',en:'Mineral material'}),sp('size',{ua:'90 × 90 см',en:'90 × 90 cm'}),sp('color',{ua:'Білий альпін',en:'Alpine white'}),sp('warranty',{ua:'5 років',en:'5 years'})] },
+  { id:'mepla', cat:'piping', sku:'602.130.00', price:480, pop:76, badge:null, unit:'perM',
+    line:{ua:'Труба водопостачання, 20 мм',en:'Supply pipe, 20 mm'},
+    desc:{ua:'Geberit Mepla — металопластикова труба для систем водопостачання. Надійне з’єднання, довговічність.',en:'Geberit Mepla — a multilayer pipe for supply systems. Reliable joints and long service life.'},
+    specs:[sp('material',{ua:'PE-Xb / алюміній',en:'PE-Xb / aluminium'}),sp('size',{ua:'Ø 20 мм',en:'Ø 20 mm'}),sp('color',{ua:'Сірий',en:'Grey'}),sp('warranty',{ua:'10 років',en:'10 years'})] },
+  { id:'silent', cat:'piping', sku:'307.000.14', price:690, pop:64, badge:null, unit:'perM',
+    line:{ua:'Система водовідведення',en:'Drainage system'},
+    desc:{ua:'Geberit Silent-db20 — безшумна система каналізації для комфортної акустики у квартирі та будинку.',en:'Geberit Silent-db20 — a low-noise drainage system for comfortable acoustics in flats and houses.'},
+    specs:[sp('material',{ua:'Мінерально-посилений PE',en:'Mineral-reinforced PE'}),sp('size',{ua:'Ø 110 мм',en:'Ø 110 mm'}),sp('color',{ua:'Чорний',en:'Black'}),sp('warranty',{ua:'10 років',en:'10 years'})] },
+];
+
+const BUNDLES = [
+  { id:'bwc', ua:'Комплект для унітазу', en:'Complete WC set', descUa:'Все для підвісного унітазу: інсталяція, клавіша та кераміка Rimfree.', descEn:'Everything for a wall-hung WC: frame, flush plate and Rimfree ceramic.', items:['duofix112','sigma30','icon-wc'], price:12990 },
+  { id:'bshower', ua:'Душовий комплект', en:'Shower set', descUa:'Душова поверхня врівень з підлогою та прихований душовий канал.', descEn:'A floor-level shower surface with a concealed drainage channel.', items:['cleanline','setaplano'], price:32900 },
+  { id:'bpremium', ua:'Комплект преміум', en:'Premium set', descUa:'Інсталяція, дизайнерська клавіша Sigma50 та унітаз-біде AquaClean.', descEn:'Frame, designer Sigma50 plate and an AquaClean shower toilet.', items:['duofix112','sigma50','aqualba'], price:44900 },
+];
+const STORES = [
+  { cityUa:'Київ', cityEn:'Kyiv', name:'Geberit Showroom', addr:'вул. Велика Васильківська, 100', phone:'+380 44 390 6060' },
+  { cityUa:'Львів', cityEn:'Lviv', name:'Салон сантехніки «Аква»', addr:'просп. Свободи, 12', phone:'+380 32 245 1122' },
+  { cityUa:'Одеса', cityEn:'Odesa', name:'ТЦ «Домашній»', addr:'вул. Грецька, 45', phone:'+380 48 700 3030' },
+  { cityUa:'Харків', cityEn:'Kharkiv', name:'Салон «Ванна кімната»', addr:'просп. Науки, 9', phone:'+380 57 760 4040' },
+  { cityUa:'Дніпро', cityEn:'Dnipro', name:'Geberit Point', addr:'вул. Робоча, 23', phone:'+380 56 790 5050' },
+  { cityUa:'Івано-Франківськ', cityEn:'Ivano-Frankivsk', name:'«СанТех Центр»', addr:'вул. Галицька, 7', phone:'+380 34 250 6060' },
+];
+const POPULAR = ['Sigma','Duofix','AquaClean','iCon','CleanLine'];
+const OUT_OF_STOCK = ['aqmera','omega20','brenta'];
+const PREORDER = ['duofixbidet','setaplano'];
+const LOW_STOCK = { variform:2, silent:4 };
+const SALE = { duofix112:0.15, sigma30:0.20, mepla:0.10 };
+const PROMOS = { GEBERIT10:0.10, WATER15:0.15, DUOFIX20:0.20 };
+const REVIEWS = {
+  sigma50:[{a:'Олег М.',r:5,ua:'Виглядає дорого, накладки міняються за хвилину. Дуже задоволений.',en:'Looks premium and the covers swap in a minute. Very happy.'},{a:'Ірина',r:4,ua:'Гарна клавіша, але встановлення краще довірити майстру.',en:'Great plate, but best to let a pro install it.'}],
+  sigma30:[{a:'Andriy',r:5,ua:'Класика, підійшла до старої інсталяції без проблем.',en:'A classic — fit my old frame with no issues.'},{a:'Марина К.',r:5,ua:'Ціна-якість ідеальні. Рекомендую.',en:'Perfect value. Recommend.'},{a:'Дмитро',r:4,ua:'Все добре, хотілося б матовий варіант дешевше.',en:'All good, wish the matte option were cheaper.'}],
+  duofix112:[{a:'Сергій П.',r:5,ua:'Міцна рама, монтаж зрозумілий. Тримає ідеально.',en:'Sturdy frame, clear install. Holds perfectly.'},{a:'Vitalii',r:5,ua:'Взяв на акції — супер ціна за оригінал Geberit.',en:'Bought on sale — great price for genuine Geberit.'}],
+  aqualba:[{a:'Наталя',r:5,ua:'Функція душу працює тихо, пульт зручний. Варте своїх грошей.',en:'The spray is quiet and the remote is handy. Worth it.'},{a:'Ihor',r:4,ua:'Добрий бюджетний унітаз-біде, але фена немає.',en:'Good budget shower toilet, but no dryer.'}],
+  cleanline:[{a:'Роман',r:5,ua:'Легко чистити, виглядає стильно врівень з плиткою.',en:'Easy to clean and looks sleek flush with the tiles.'}],
+  ['icon-wc']:[{a:'Оксана',r:5,ua:'Rimfree — реально легше мити. Дуже рада покупці.',en:'Rimfree really is easier to clean. Very glad.'},{a:'Taras',r:4,ua:'Якісна кераміка, доставили швидко.',en:'Quality ceramic, delivered fast.'}],
+};
+const WARRANTY_IDS = ['aqualba','aqmera','icon-wc','icon-basin','variform'];
+
+class Component extends DCLogic {
+  constructor(props){
+    super(props);
+    let cart = [];
+    try { cart = JSON.parse(localStorage.getItem('geberit_cart')||'[]'); } catch(e){}
+    let lang = 'ua';
+    try { lang = localStorage.getItem('geberit_lang')||'ua'; } catch(e){}
+    let wishlist = []; try { wishlist = JSON.parse(localStorage.getItem('geberit_wish')||'[]'); } catch(e){}
+    let recent = []; try { recent = JSON.parse(localStorage.getItem('geberit_recent')||'[]'); } catch(e){}
+    let orders = []; try { orders = JSON.parse(localStorage.getItem('geberit_orders')||'[]'); } catch(e){}
+    this.state = {
+      lang, cart, wishlist, recent, orders, compare:[], vw:(typeof window!=='undefined'?window.innerWidth:1280),
+      promo:null, promoInput:'', promoError:false, trackInput:'',
+      route:'home', catId:null, productId:null,
+      query:'', activeQuery:'',
+      sort:'popular', priceMax:120000, catFilter:'all', facets:{},
+      detailQty:1, detailFinish:0,
+      miniCartOpen:false, storeCity:'all',
+      toast:null,
+      form:{ name:'', phone:'', email:'', city:'', branch:'', ship:'np', pay:'card' },
+      wform:{ product:'', serial:'', date:'', name:'', email:'', dealer:'' }, warrantyNo:null,
+      orderNo:null, orderTotalVal:0,
+    };
+    this._toastTimer = null;
+  }
+  componentDidMount(){ this._onResize=()=>this.setState({vw:window.innerWidth}); window.addEventListener('resize',this._onResize); }
+  componentWillUnmount(){ if(this._onResize) window.removeEventListener('resize',this._onResize); clearTimeout(this._toastTimer); }
+  L(){ return TR[this.state.lang]; }
+  loc(v){ return (v && typeof v==='object') ? (v[this.state.lang]||v.ua) : v; }
+  catLabel(id){ const c = CATS.find(c=>c.id===id); return c ? (this.state.lang==='en'?c.en:c.ua) : ''; }
+  money(n){
+    const s = Math.round(n).toLocaleString(this.state.lang==='en'?'en-US':'uk-UA').replace(/,/g,'\u00A0').replace(/\u202f/g,'\u00A0');
+    return this.state.lang==='en' ? '₴'+s : s+'\u00A0₴';
+  }
+  effPrice(p){ return SALE[p.id] ? Math.round(p.price*(1-SALE[p.id])/10)*10 : p.price; }
+  priceLabel(p){ const base=this.money(this.effPrice(p)); return p.unit ? base+' '+this.L().perM : base; }
+  ratingOf(p){ return Math.min(5, Math.round((3.8 + (p.pop/100)*1.15)*10)/10).toFixed(1); }
+  ratingCountOf(p){ return Math.round(p.pop/3)+4; }
+  reviewsOf(p){ return (REVIEWS[p.id]||[]).map(r=>({ author:r.a, rating:r.r, text:(this.state.lang==='en'?r.en:r.ua), starsOn:'★★★★★'.slice(0,r.r), starsOff:'★★★★★'.slice(r.r) })); }
+  stockInfo(p){ const L=this.state.lang; if(OUT_OF_STOCK.includes(p.id)) return { in:false, preorder:false, label:(L==='en'?'Out of stock':'Немає в наявності'), color:'color-mix(in srgb,var(--color-text) 45%,transparent)' };
+    if(PREORDER.includes(p.id)) return { in:true, preorder:true, label:(L==='en'?'Pre-order · ships in 2–3 weeks':'Під замовлення · 2–3 тижні'), color:'#c07a2b' };
+    if(LOW_STOCK[p.id]!=null) return { in:true, preorder:false, label:(L==='en'?('Only '+LOW_STOCK[p.id]+' left'):('Залишилось '+LOW_STOCK[p.id]+' шт')), color:'#c07a2b' };
+    return { in:true, preorder:false, label:(L==='en'?'In stock':'В наявності'), color:'var(--color-accent)' }; }
+
+  persistCart(cart){ try{ localStorage.setItem('geberit_cart', JSON.stringify(cart)); }catch(e){} }
+  nav(route, extra){ const e=extra||{}; const reset=(e.catFilter!==undefined)?{facets:{}}:{}; this.setState({ route, miniCartOpen:false, ...reset, ...e }); if(typeof window!=='undefined') window.scrollTo(0,0); }
+  facetValues(p, key){ if(key==='finish'){ return p.finishes ? p.finishes.slice() : p.specs.filter(s=>s.k==='color').map(s=>s.v); } return p.specs.filter(s=>s.k===key).map(s=>s.v); }
+  toggleFacet(group, val){ const f={...(this.state.facets||{})}; const cur=f[group]||[]; f[group]=cur.includes(val)?cur.filter(x=>x!==val):[...cur,val]; this.setState({ facets:f }); }
+  clearFilters(){ this.setState({ facets:{}, priceMax:120000 }); }
+
+  keyOf(l){ return l.id + (l.finish!=null?('#'+l.finish):''); }
+  addToCart(id, qty, finish){
+    finish = (finish===undefined?null:finish);
+    const cart = this.state.cart.slice();
+    const i = cart.findIndex(l=>l.id===id && (l.finish==null?null:l.finish)===finish);
+    if(i>=0) cart[i] = { id, finish, qty: cart[i].qty + qty };
+    else cart.push({ id, finish, qty });
+    this.persistCart(cart); this.setState({ cart });
+    this.showToast(this.L().added);
+  }
+  addBundle(ids){
+    let cart = this.state.cart.slice();
+    ids.forEach(id=>{ const p=PRODUCTS.find(x=>x.id===id); const finish=(p&&p.finishes)?0:null;
+      const i=cart.findIndex(l=>l.id===id && (l.finish==null?null:l.finish)===finish);
+      if(i>=0) cart[i]={...cart[i],qty:cart[i].qty+1}; else cart.push({id,finish,qty:1}); });
+    this.persistCart(cart); this.setState({ cart }); this.showToast(this.L().added);
+  }
+  setLineQty(key, qty){
+    let cart = this.state.cart.slice();
+    if(qty<=0){ cart = cart.filter(l=>this.keyOf(l)!==key); }
+    else { const i=cart.findIndex(l=>this.keyOf(l)===key); if(i>=0) cart[i]={...cart[i],qty}; }
+    this.persistCart(cart); this.setState({ cart });
+  }
+  toggleWish(id){
+    const w = this.state.wishlist.includes(id) ? this.state.wishlist.filter(x=>x!==id) : [...this.state.wishlist, id];
+    try{localStorage.setItem('geberit_wish',JSON.stringify(w));}catch(e){}
+    this.setState({ wishlist:w });
+  }
+  toggleCompare(id){
+    const has = this.state.compare.includes(id);
+    const c = has ? this.state.compare.filter(x=>x!==id) : (this.state.compare.length>=4 ? this.state.compare : [...this.state.compare, id]);
+    this.setState({ compare:c });
+  }
+  addRecent(q){ q=(q||'').trim(); if(!q) return; const r=[q].concat((this.state.recent||[]).filter(x=>x.toLowerCase()!==q.toLowerCase())).slice(0,6); try{localStorage.setItem('geberit_recent',JSON.stringify(r));}catch(e){} this.setState({ recent:r }); }
+  runSearch(q){ this.addRecent(q); this.setState({ query:q }); this.nav('search',{ activeQuery:q, catFilter:'all' }); }
+  setW(k,v){ this.setState({ wform:{ ...this.state.wform, [k]:v } }); }
+  submitWarranty(){ const no='GW-'+String(Math.floor(100000+Math.random()*899999)); this.setState({ warrantyNo:no }); if(typeof window!=='undefined') window.scrollTo(0,0); }
+  showToast(text){
+    this.setState({ toast:text });
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(()=>this.setState({ toast:null }), 2000);
+  }
+
+  cartCount(){ return this.state.cart.reduce((a,l)=>a+l.qty,0); }
+  subtotal(){ return this.state.cart.reduce((a,l)=>{ const p=PRODUCTS.find(x=>x.id===l.id); return a + (p?this.effPrice(p)*l.qty:0); },0); }
+  promoRate(){ const c=(this.state.promo||'').toUpperCase(); return PROMOS[c]||0; }
+  promoDiscount(){ return Math.round(this.subtotal()*this.promoRate()); }
+  deliveryCost(){ const s=this.subtotal()-this.promoDiscount(); if(this.subtotal()===0) return 0; return s>=5000 ? 0 : 150; }
+  grandTotal(){ return this.subtotal()-this.promoDiscount()+this.deliveryCost(); }
+
+  vp(p){
+    const st=this.stockInfo(p);
+    return {
+      id:p.id, cat:p.cat, sku:p.sku, name:this.pname(p), line:this.loc(p.line),
+      catLabel:this.catLabel(p.cat), priceLabel:this.priceLabel(p),
+      detailsLabel:this.L().details, addLabel:(st.preorder?this.L().preorderW:this.L().addToCart), hasBadge:!!p.badge, badgeLabel:this.badgeLabel(p.badge),
+      rating:this.ratingOf(p), ratingCount:this.ratingCountOf(p),
+      hasSale:!!SALE[p.id], oldPriceLabel:this.money(p.price), priceColor:SALE[p.id]?'var(--color-accent)':'var(--color-text)',
+      stockLabel:st.label, stockColor:st.color, addOpacity:st.in?'1':'.4', addPointer:st.in?'auto':'none',
+      onView:()=>this.nav('product',{ productId:p.id, detailQty:1, detailFinish:0 }),
+      onAdd:()=>{ if(st.in) this.addToCart(p.id,1, p.finishes? 0 : null); },
+      isWished:this.state.wishlist.includes(p.id), notWished:!this.state.wishlist.includes(p.id), onWish:()=>this.toggleWish(p.id),
+      inCompare:this.state.compare.includes(p.id), onCompare:()=>this.toggleCompare(p.id),
+      compareLabel:this.state.compare.includes(p.id)?this.L().compareRemove:this.L().compareAdd,
+      compareColor:this.state.compare.includes(p.id)?'var(--color-bg)':'var(--color-accent)',
+      compareBg:this.state.compare.includes(p.id)?'var(--color-accent)':'transparent',
+    };
+  }
+  pname(p){ return p.id.startsWith('sigma')?'Sigma'+p.id.slice(5) : ({omega20:'Omega20',duofix112:'Duofix',duofixbasic:'Duofix Basic',duofixbidet:'Duofix Bidet',aqualba:'AquaClean Alba',aqmera:'AquaClean Mera',['icon-wc']:'iCon WC',['icon-basin']:'iCon 60',variform:'VariForm',brenta:'Brenta',cleanline:'CleanLine60',setaplano:'Setaplano',mepla:'Mepla',silent:'Silent-db20'})[p.id] || p.id; }
+  badgeLabel(b){ if(!b) return ''; const L=this.state.lang; if(b==='new') return L==='en'?'New':'Новинка'; if(b==='sale') return L==='en'?'Promo':'Акція'; return b; }
+
+  sortList(list){
+    const l = list.slice();
+    if(this.state.sort==='priceAsc') l.sort((a,b)=>a.price-b.price);
+    else if(this.state.sort==='priceDesc') l.sort((a,b)=>b.price-a.price);
+    else l.sort((a,b)=>b.pop-a.pop);
+    return l;
+  }
+
+  renderVals(){
+    const L = this.L(); const st = this.state;
+    const base = {
+      showNav: st.vw>1080, showSearch: st.vw>760,
+      shopWord:L.shop, cartWord:L.cart, findWord:L.find, homeWord:L.home, searchPlaceholder:L.search,
+      query:st.query, isUA:st.lang==='ua', isEN:st.lang==='en',
+      setUA:()=>{ try{localStorage.setItem('geberit_lang','ua');}catch(e){} this.setState({lang:'ua'}); },
+      setEN:()=>{ try{localStorage.setItem('geberit_lang','en');}catch(e){} this.setState({lang:'en'}); },
+      goHome:()=>this.nav('home'), goCart:()=>this.nav('cart'), goCheckout:()=>this.nav('checkout'),
+      onQueryInput:(e)=>this.setState({query:e.target.value}),
+      onSearchSubmit:(e)=>{ e.preventDefault(); this.addRecent(st.query); this.nav('search',{ activeQuery:st.query, catFilter:'all' }); },
+      navCats: CATS.slice(0,5).map(c=>({ label:this.state.lang==='en'?c.en:c.ua, onOpen:()=>this.nav('category',{catId:c.id, catFilter:c.id, sort:'popular', priceMax:120000}) })),
+      cartCount:this.cartCount(), hasCart:this.cartCount()>0,
+      wishCount:this.state.wishlist.length, hasWish:this.state.wishlist.length>0, goWishlist:()=>this.nav('wishlist'),
+      compareCount:this.state.compare.length, compareShown:this.state.compare.length>0, compareBarText:L.compareBar(this.state.compare.length),
+      goCompare:()=>this.nav('compare'), clearCompare:()=>this.setState({compare:[]}), clearWord:L.clearW,
+      miniOpen:st.miniCartOpen, toggleMini:()=>this.setState({miniCartOpen:!st.miniCartOpen}), closeMini:()=>this.setState({miniCartOpen:false}),
+      miniEmpty:st.cart.length===0, miniEmptyText:L.miniEmpty, viewCartWord:L.viewCart, removeWord:L.removeW,
+      isBundles:st.route==='bundles', isWishlist:st.route==='wishlist', isCompare:st.route==='compare', isStores:st.route==='stores', isWarranty:st.route==='warranty', isSearchRoute:st.route==='search', isOrders:st.route==='orders',
+      goBundles:()=>this.nav('bundles'), goStores:()=>this.nav('stores'), goWarranty:()=>this.nav('warranty'),
+      wishWord:L.wishW, compareWord:L.compareW, storesWord:L.storesW, bundlesWord:L.bundlesW, warrantyWord:L.warrantyW,
+      popularQ:L.popularQ, recentQ:L.recentQ, hasRecent:(st.recent||[]).length>0,
+      popularChips:POPULAR.map(q=>({label:q, onClick:()=>this.runSearch(q)})),
+      recentChips:(st.recent||[]).map(q=>({label:q, onClick:()=>this.runSearch(q)})),
+      isHome:st.route==='home', isListing:st.route==='category'||st.route==='search',
+      isProduct:st.route==='product', isCart:st.route==='cart', isCheckout:st.route==='checkout', isConfirm:st.route==='confirm',
+      toastShown:!!st.toast, toastText:st.toast||'',
+      subtotalWord:L.subtotal, deliveryWord:L.deliveryW, totalWord:L.total, summaryWord:L.summary,
+      checkoutWord:L.checkout, continueShopping:L.continue, cartWord:L.cart,
+      subtotalLabel:this.money(this.subtotal()),
+      deliveryLabel:this.deliveryCost()===0?L.free:this.money(this.deliveryCost()),
+      totalLabel:this.money(this.grandTotal()),
+      promoInput:st.promoInput, onPromoInput:(e)=>this.setState({promoInput:e.target.value,promoError:false}),
+      onApplyPromo:()=>this.applyPromo(), onClearPromo:()=>this.clearPromo(),
+      promoApplied:!!st.promo, promoCode:st.promo||'', promoError:st.promoError,
+      hasDiscount:this.promoDiscount()>0, discountLabel:'−'+this.money(this.promoDiscount()),
+      promoWord:L.promoW, promoPlaceholder:L.promoPh, applyWord:L.applyW, discountWord:L.discountW, promoErrText:L.promoErr, promoOkText:L.promoOk,
+      goOrders:()=>this.nav('orders'), ordersWord:L.ordersW,
+      footerTagline:L.footerTagline, footerNote:L.footerNote,
+    };
+
+    // HOME
+    const home = {
+      heroKicker:L.heroKicker, heroTitle:L.heroTitle, heroSub:L.heroSub, heroSearchPlaceholder:L.heroSearch,
+      trust1:L.trust1, trust2:L.trust2, catsHeading:L.catsHeading, featuredHeading:L.featuredHeading,
+      catsCount:CATS.length+(this.state.lang==='en'?' categories':' категорій'),
+      homeCats: CATS.map(c=>{ const n=PRODUCTS.filter(p=>p.cat===c.id).length; return { label:this.state.lang==='en'?c.en:c.ua, countLabel:n+' '+(this.state.lang==='en'?'items':plur(n,'виріб','вироби','виробів')), iconSvg:{__html:ICONS[c.id]}, onOpen:()=>this.nav('category',{catId:c.id, catFilter:c.id, sort:'popular', priceMax:120000}) }; }),
+      featured: this.sortList(PRODUCTS.filter(p=>['sigma30','duofix112','aqualba','cleanline'].includes(p.id))).map(p=>this.vp(p)),
+      promoKicker:L.promoKicker, promoTitle:L.promoTitle, promoSub:L.promoSub, promoCta:L.promoCta,
+      openPromo:()=>this.nav('bundles'),
+      trustCells:[
+        { iconSvg:{__html:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg>'}, title:this.state.lang==='en'?'Lifetime warranty':'Довічна гарантія', body:this.state.lang==='en'?'On Geberit ceramics after registration.':'На кераміку Geberit після реєстрації.' },
+        { iconSvg:{__html:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="5" width="14" height="12"/><path d="M15 8h4l3 3v6h-7z"/><circle cx="6" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/></svg>'}, title:this.state.lang==='en'?'Fast delivery':'Швидка доставка', body:this.state.lang==='en'?'1–3 days across Ukraine, free over ₴5,000.':'1–3 дні по Україні, безкоштовно від 5 000 ₴.' },
+        { iconSvg:{__html:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v5c0 5 3.8 8.5 9 10 5.2-1.5 9-5 9-10V7z"/></svg>'}, title:this.state.lang==='en'?'Genuine products':'Оригінальна продукція', body:this.state.lang==='en'?'Official Geberit supply for Ukraine.':'Офіційна поставка Geberit для України.' },
+      ],
+    };
+
+    // LISTING (category or search)
+    let source;
+    if(st.route==='search'){
+      const q=(st.activeQuery||'').trim().toLowerCase();
+      source = PRODUCTS.filter(p=> !q || this.pname(p).toLowerCase().includes(q) || this.loc(p.line).toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || this.catLabel(p.cat).toLowerCase().includes(q));
+    } else {
+      source = st.catFilter==='all' ? PRODUCTS : PRODUCTS.filter(p=>p.cat===st.catFilter);
+    }
+    const FACET_DEFS=[{key:'material',ua:'Матеріал',en:'Material'},{key:'finish',ua:'Колір / оздоблення',en:'Colour / finish'},{key:'warranty',ua:'Гарантія',en:'Warranty'}];
+    const facets=st.facets||{};
+    const facetMatched=source.filter(p=>FACET_DEFS.every(def=>{ const sel=facets[def.key]||[]; if(!sel.length) return true; const vals=this.facetValues(p,def.key).map(v=>v.ua); return sel.some(s=>vals.includes(s)); }));
+    const filtered = facetMatched.filter(p=>p.price<=st.priceMax);
+    const listed = this.sortList(filtered);
+    const activeFacetCount=Object.keys(facets).reduce((a,k)=>a+(facets[k]?facets[k].length:0),0);
+    const facetGroups=FACET_DEFS.map(def=>{ const map={}; const order=[]; source.forEach(p=>this.facetValues(p,def.key).forEach(v=>{ if(!map[v.ua]){ map[v.ua]={v,n:0}; order.push(v.ua); } map[v.ua].n++; }));
+      return { label:this.state.lang==='en'?def.en:def.ua, hasOptions:order.length>0, options:order.map(k=>({ label:this.loc(map[k].v), count:map[k].n, checked:(facets[def.key]||[]).includes(k), onToggle:()=>this.toggleFacet(def.key,k) })) };
+    }).filter(g=>g.hasOptions);
+    const listing = {
+      listingTitle: st.route==='search' ? (this.state.lang==='en'?'Search: ':'Пошук: ')+'“'+(st.activeQuery||'')+'”' : this.catLabel(st.catId),
+      resultsLabel: L.results(listed.length),
+      sortWord:L.sort, sort:st.sort, sortPopular:L.sortPopular, sortPriceAsc:L.sortPriceAsc, sortPriceDesc:L.sortPriceDesc,
+      onSortChange:(e)=>this.setState({sort:e.target.value}),
+      categoriesWord:L.categoriesWord, priceWord:L.price,
+      facetGroups, filtersWord:L.filtersW, resetFiltersWord:L.resetFilters, hasActiveFilters:activeFacetCount>0||st.priceMax<120000, onClearFilters:()=>this.clearFilters(),
+      priceMin:0, priceCap:120000, priceMax:st.priceMax,
+      priceMinLabel:this.money(0), priceMaxLabel:this.money(st.priceMax),
+      onPriceInput:(e)=>this.setState({priceMax:Number(e.target.value)}),
+      filterCats:[{id:'all',label:this.state.lang==='en'?'All products':'Усі вироби'}].concat(CATS.map(c=>({id:c.id,label:this.state.lang==='en'?c.en:c.ua}))).map(c=>({
+        label:c.label, count: c.id==='all'?PRODUCTS.length:PRODUCTS.filter(p=>p.cat===c.id).length,
+        color: (st.route!=='search' && st.catFilter===c.id) ? 'var(--color-accent)' : 'var(--color-text)',
+        onOpen:()=> c.id==='all' ? this.nav('category',{catId:null,catFilter:'all'}) : this.nav('category',{catId:c.id,catFilter:c.id}),
+      })),
+      listingProducts: listed.map(p=>this.vp(p)),
+      hasResults: listed.length>0, noResults: listed.length===0, emptyResults:L.empty,
+    };
+    if(st.route==='category' && !st.catId) listing.listingTitle = this.state.lang==='en'?'All products':'Усі вироби';
+
+    // PRODUCT DETAIL
+    let product = {};
+    const cur = PRODUCTS.find(p=>p.id===st.productId);
+    if(cur){
+      const fins = cur.finishes || [];
+      const fi = Math.min(this.state.detailFinish||0, Math.max(0,fins.length-1));
+      const rel = this.sortList(PRODUCTS.filter(p=>p.cat===cur.cat && p.id!==cur.id)).slice(0,4);
+      const relFill = rel.length<4 ? rel.concat(this.sortList(PRODUCTS.filter(p=>p.cat!==cur.cat)).slice(0,4-rel.length)) : rel;
+      const cs=this.stockInfo(cur); const crevs=this.reviewsOf(cur);
+      product = {
+        pd:{
+          name:this.pname(cur), line:this.loc(cur.line), catLabel:this.catLabel(cur.cat), sku:cur.sku,
+          desc:this.loc(cur.desc), priceLabel:this.priceLabel(cur), taxNote:L.taxNote,
+          hasSale:!!SALE[cur.id], oldPriceLabel:this.money(cur.price), priceColorBig:SALE[cur.id]?'var(--color-accent)':'var(--color-text)',
+          rating:this.ratingOf(cur), ratingCount:this.ratingCountOf(cur), basedOn:L.basedOnW(this.ratingCountOf(cur)),
+          reviews:crevs, hasReviews:crevs.length>0, noReviews:crevs.length===0, reviewsWord:L.reviewsW, noReviewsText:L.noReviewsW,
+          hasBadge:!!cur.badge, badgeLabel:this.badgeLabel(cur.badge), iconBig:{__html:ICONS.big(cur.cat)},
+          stockLabel:cs.label, stockColor:cs.color, inStock:cs.in, addDisabledOpacity:cs.in?'1':'.4', addPointer:cs.in?'auto':'none',
+          specs:cur.specs.map(s=>({ label:this.specLabel(s.k), value:(s.k==='color'&&fins.length)?this.loc(fins[fi]):this.loc(s.v) })),
+          hasFinishes: fins.length>1, finishLabel: fins.length?this.loc(fins[fi]):'',
+          finishes: fins.map((f,idx)=>({ label:this.loc(f), sw:f.sw, ring: idx===fi?'0 0 0 2px var(--color-bg),0 0 0 3px var(--color-accent)':'none', onSelect:()=>this.setState({detailFinish:idx}) })),
+          onCat:()=>this.nav('category',{catId:cur.cat,catFilter:cur.cat,sort:'popular',priceMax:120000}),
+        },
+        finishWord:L.finishW,
+        specsHeading:L.specs, relatedHeading:L.related, addToCartWord:(cs.preorder?L.preorderW:L.addToCart), deliveryNote:L.delivery,
+        detailQty:st.detailQty,
+        incDetail:()=>this.setState({detailQty:st.detailQty+1}),
+        decDetail:()=>this.setState({detailQty:Math.max(1,st.detailQty-1)}),
+        addDetail:()=>{ if(cs.in) this.addToCart(cur.id, st.detailQty, cur.finishes? fi : null); },
+        isWished:this.state.wishlist.includes(cur.id), onWish:()=>this.toggleWish(cur.id),
+        inCompare:this.state.compare.includes(cur.id), onCompareToggle:()=>this.toggleCompare(cur.id),
+        wishLabelD:this.state.wishlist.includes(cur.id)?(this.state.lang==='en'?'Saved':'В обраному'):(this.state.lang==='en'?'Save':'В обране'),
+        compareLabelD:this.state.compare.includes(cur.id)?L.compareRemove:L.compareAdd,
+        related: relFill.map(p=>this.vp(p)),
+      };
+    }
+
+    // CART
+    const cartLines = st.cart.map(l=>{ const p=PRODUCTS.find(x=>x.id===l.id); if(!p) return null; const key=this.keyOf(l);
+      const fLabel=(l.finish!=null && p.finishes)?this.loc(p.finishes[l.finish]):'';
+      return {
+        id:p.id, key, name:this.pname(p), sku:p.sku, catLabel:this.catLabel(p.cat), qty:l.qty, finishLabel:fLabel, hasFinish:!!fLabel,
+        iconSvg:{__html:ICONS.small(p.cat)}, unitLabel:this.priceLabel(p), lineLabel:this.money(this.effPrice(p)*l.qty),
+        onView:()=>this.nav('product',{productId:p.id,detailQty:1,detailFinish:l.finish||0}),
+        onInc:()=>this.setLineQty(key,l.qty+1), onDec:()=>this.setLineQty(key,l.qty-1), onRemove:()=>this.setLineQty(key,0),
+      }; }).filter(Boolean);
+    const cart = {
+      cartEmpty: st.cart.length===0, cartFilled: st.cart.length>0, emptyCartText:L.emptyCart,
+      cartLines,
+    };
+
+    // CHECKOUT
+    const f = st.form;
+    const checkout = {
+      contactWord:L.contact, nameLabel:L.name, phoneLabel:L.phone, emailLabel:L.email, cityLabel:L.city, branchLabel:L.branch,
+      shipNP:L.shipNP, shipCourier:L.shipCourier, shipPickup:L.shipPickup,
+      paymentWord:L.payment, payCard:L.payCard, payCash:L.payCash, placeOrderWord:L.placeOrder, demoNote:L.demoNote,
+      f_name:f.name, f_phone:f.phone, f_email:f.email, f_city:f.city, f_branch:f.branch,
+      ship_np:f.ship==='np', ship_courier:f.ship==='courier', ship_pickup:f.ship==='pickup',
+      pay_card:f.pay==='card', pay_cash:f.pay==='cash',
+      onFName:(e)=>this.setForm('name',e.target.value), onFPhone:(e)=>this.setForm('phone',e.target.value),
+      onFEmail:(e)=>this.setForm('email',e.target.value), onFCity:(e)=>this.setForm('city',e.target.value), onFBranch:(e)=>this.setForm('branch',e.target.value),
+      onShipNP:()=>this.setForm('ship','np'), onShipCourier:()=>this.setForm('ship','courier'), onShipPickup:()=>this.setForm('ship','pickup'),
+      onPayCard:()=>this.setForm('pay','card'), onPayCash:()=>this.setForm('pay','cash'),
+      onPlaceOrder:(e)=>{ if(e&&e.preventDefault)e.preventDefault(); this.placeOrder(); },
+    };
+
+    // CONFIRM
+    const confirm = {
+      confirmTitle:L.confirmTitle, confirmSub:L.confirmSub, orderNoWord:L.orderNo,
+      orderNo:st.orderNo||'', orderTotal:this.money(st.orderTotalVal),
+    };
+
+    // BUNDLES
+    const bundles = {
+      bundlesHeading:L.bundlesW, bundleGiftWord:L.bundleGift, inSetWord:L.inSet, saveWord:L.save, addBundleWord:L.addBundle,
+      bundleList: BUNDLES.map(b=>{
+        const items=b.items.map(id=>PRODUCTS.find(p=>p.id===id)).filter(Boolean);
+        const orig=items.reduce((a,p)=>a+p.price,0);
+        return {
+          title:this.state.lang==='en'?b.en:b.ua, desc:this.state.lang==='en'?b.descEn:b.descUa,
+          items:items.map(p=>({ name:this.pname(p), catLabel:this.catLabel(p.cat), iconSvg:{__html:ICONS.small(p.cat)} })),
+          priceLabel:this.money(b.price), origLabel:this.money(orig), saveLabel:this.money(orig-b.price),
+          onAdd:()=>this.addBundle(b.items),
+        };
+      }),
+    };
+
+    // WISHLIST
+    const wishProducts = this.state.wishlist.map(id=>PRODUCTS.find(p=>p.id===id)).filter(Boolean).map(p=>this.vp(p));
+    const wishlist = { wishProducts, wishEmptyFlag:wishProducts.length===0, wishHasFlag:wishProducts.length>0, wishEmptyText:L.wishEmpty, wishHeading:L.wishW };
+
+    // COMPARE
+    const cmpItems=this.state.compare.map(id=>PRODUCTS.find(p=>p.id===id)).filter(Boolean);
+    const cmpKeys=['price','material','size','color','mount','warranty'];
+    const compare = {
+      compareHeading:L.compareW, compareHas:cmpItems.length>0, compareEmptyFlag:cmpItems.length===0, compareEmptyText:L.compareEmpty, addToCartWordC:L.addToCart,
+      compareHeaders: cmpItems.map(p=>({
+        name:this.pname(p), catLabel:this.catLabel(p.cat), priceLabel:this.priceLabel(p), iconSvg:{__html:ICONS.small(p.cat)},
+        onView:()=>this.nav('product',{productId:p.id,detailQty:1,detailFinish:0}),
+        onAdd:()=>this.addToCart(p.id,1,p.finishes?0:null), onRemove:()=>this.toggleCompare(p.id),
+      })),
+      compareRows: cmpKeys.map(k=>({
+        label: k==='price'?(this.state.lang==='en'?'Price':'Ціна'):this.specLabel(k),
+        cells: cmpItems.map(p=>{ if(k==='price') return { value:this.priceLabel(p) }; const s=p.specs.find(x=>x.k===k); return { value:s?this.loc(s.v):'—' }; }),
+      })),
+    };
+
+    // STORES
+    const scity=st.storeCity||'all';
+    const seen={};
+    const chips=[{id:'all',label:L.allCities}];
+    STORES.forEach(s=>{ if(!seen[s.cityUa]){ seen[s.cityUa]=1; chips.push({id:s.cityUa,label:this.state.lang==='en'?s.cityEn:s.cityUa}); } });
+    const stores = {
+      storesHeading:L.storesW, storesIntro:L.storesIntro, phoneWord:L.phoneW, hoursWord:L.hoursW,
+      cityChips: chips.map(c=>({ label:c.label, active:scity===c.id, bg:scity===c.id?'var(--color-accent)':'transparent', color:scity===c.id?'var(--color-bg)':'var(--color-text)', onClick:()=>this.setState({storeCity:c.id}) })),
+      storeCards: STORES.filter(s=>scity==='all'||s.cityUa===scity).map(s=>({ city:this.state.lang==='en'?s.cityEn:s.cityUa, name:s.name, addr:s.addr, phone:s.phone, hours:L.storeHours })),
+    };
+
+    // WARRANTY
+    const wf=st.wform;
+    const warranty = {
+      warrantyHeading:L.warrantyW, warrantyIntro:L.warrantyIntro, warrantyDoneFlag:!!st.warrantyNo, warrantyFormFlag:!st.warrantyNo,
+      warrantyDoneWord:L.warrantyDone, warrantyNoWord:L.warrantyNoW, warrantyNoVal:st.warrantyNo||'', warrantySub:L.warrantySub, registerAnotherWord:L.registerAnotherW,
+      wProductLabel:L.wProduct, wSerialLabel:L.wSerial, wDateLabel:L.wDate, wDealerLabel:L.wDealer, chooseWord:L.chooseW,
+      registerWord:L.registerW, nameLabel:L.name, emailLabel:L.email,
+      w_product:wf.product, w_serial:wf.serial, w_date:wf.date, w_name:wf.name, w_email:wf.email, w_dealer:wf.dealer,
+      warrantyProducts: WARRANTY_IDS.map(id=>PRODUCTS.find(p=>p.id===id)).filter(Boolean).map(p=>({ value:this.pname(p), label:this.pname(p)+' · '+p.sku })),
+      onWProduct:(e)=>this.setW('product',e.target.value), onWSerial:(e)=>this.setW('serial',e.target.value), onWDate:(e)=>this.setW('date',e.target.value),
+      onWName:(e)=>this.setW('name',e.target.value), onWEmail:(e)=>this.setW('email',e.target.value), onWDealer:(e)=>this.setW('dealer',e.target.value),
+      onWarrantySubmit:(e)=>{ if(e&&e.preventDefault)e.preventDefault(); this.submitWarranty(); },
+      registerAnother:()=>this.setState({ warrantyNo:null, wform:{ product:'', serial:'', date:'', name:'', email:'', dealer:'' } }),
+    };
+
+    // ORDERS / TRACKING
+    const nowDay=Math.floor(Date.now()/86400000);
+    const orderCards=(st.orders||[]).map(o=>{ const age=nowDay-Math.floor(new Date(o.date).getTime()/86400000); const status=Math.min(3, o.status + Math.max(0, Math.min(3, age))); const trackMatch=(st.trackInput||'').trim().toUpperCase();
+      return { no:o.no, date:o.date, totalLabel:this.money(o.total), city:o.city||'', shipLabel:(o.ship==='np'?L.shipNP:o.ship==='courier'?L.shipCourier:L.shipPickup),
+        statusIndex:status, steps:L.steps.map((s,i)=>({ label:s, done:i<=status, active:i===status, barColor:i<=status?'var(--color-accent)':'var(--color-divider)', dotBg:i<=status?'var(--color-accent)':'var(--color-bg)', dotColor:i<=status?'var(--color-bg)':'color-mix(in srgb,var(--color-text) 40%,transparent)' })),
+        items:o.items.map(it=>({ label:it.name+' × '+it.qty, iconSvg:{__html:ICONS.small(it.cat)} })),
+        highlight: trackMatch && o.no.toUpperCase()===trackMatch };
+    });
+    const filteredOrders = (st.trackInput||'').trim() ? orderCards.filter(o=>o.highlight) : orderCards;
+    const ordersVM = {
+      ordersHeading:L.ordersW, ordersEmptyFlag:(st.orders||[]).length===0, ordersEmptyText:L.ordersEmpty, ordersHasFlag:filteredOrders.length>0,
+      orderCards:filteredOrders, orderWord:L.orderW, statusWord:L.statusW, orderTotalWord:L.total,
+      trackWord:L.trackW, trackPlaceholder:L.trackPh, trackInput:st.trackInput, onTrackInput:(e)=>this.setState({trackInput:e.target.value}),
+      noMatchFlag:(st.trackInput||'').trim()!=='' && filteredOrders.length===0, noMatchText:L.ordersEmpty,
+    };
+
+    return { ...base, ...home, ...listing, ...product, ...cart, ...checkout, ...confirm, ...bundles, ...wishlist, ...compare, ...stores, ...warranty, ...ordersVM };
+  }
+
+  specLabel(k){ const M={ material:{ua:'Матеріал',en:'Material'}, color:{ua:'Колір',en:'Color'}, size:{ua:'Розміри',en:'Dimensions'}, mount:{ua:'Монтаж',en:'Mounting'}, warranty:{ua:'Гарантія',en:'Warranty'} }; const v=M[k]; return v?(this.state.lang==='en'?v.en:v.ua):k; }
+  setForm(k,v){ this.setState({ form:{ ...this.state.form, [k]:v } }); }
+  applyPromo(){ const c=(this.state.promoInput||'').trim().toUpperCase(); if(PROMOS[c]){ this.setState({ promo:c, promoError:false }); } else { this.setState({ promo:null, promoError:true }); } }
+  clearPromo(){ this.setState({ promo:null, promoInput:'', promoError:false }); }
+  placeOrder(){
+    if(this.state.cart.length===0){ this.nav('cart'); return; }
+    const total = this.grandTotal();
+    const no = 'GB-' + String(Math.floor(100000+Math.random()*899999));
+    const f=this.state.form;
+    const order = { no, date:new Date().toISOString().slice(0,10), total, ship:f.ship, city:f.city,
+      items:this.state.cart.map(l=>{ const p=PRODUCTS.find(x=>x.id===l.id); return { name:p?this.pname(p):l.id, qty:l.qty, cat:p?p.cat:'flush' }; }),
+      status:0 };
+    const orders = [order, ...(this.state.orders||[])];
+    try{ localStorage.setItem('geberit_orders', JSON.stringify(orders)); }catch(e){}
+    this.persistCart([]);
+    this.setState({ cart:[], orders, promo:null, promoInput:'', route:'confirm', orderNo:no, orderTotalVal:total });
+    if(typeof window!=='undefined') window.scrollTo(0,0);
+  }
+}
+</script>
+</body>
+</html>

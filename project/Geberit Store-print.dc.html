@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="_ds/industry-c49e3208-4567-4f5b-813e-117af9e37c85/styles.css">
+<style>
+  doc-page:not(:defined){visibility:hidden}
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { animation-delay:-99s !important; animation-duration:.001s !important; animation-iteration-count:1 !important; animation-fill-mode:both !important; animation-play-state:running !important; transition-duration:0s !important; }
+  body { margin:0; }
+  .cat-head { display:flex; align-items:baseline; gap:12px; margin:34px 0 16px; padding-bottom:8px; border-bottom:2px solid var(--color-accent); break-after:avoid; }
+  .cat-head h2 { margin:0; font-family:var(--font-heading); font-size:22px; text-transform:uppercase; letter-spacing:.02em; }
+  .cat-head .n { font-size:12px; color:color-mix(in srgb,var(--color-text) 50%,transparent); }
+  .prow { display:grid; grid-template-columns:56px 1fr auto; gap:16px; align-items:start; padding:14px 0; border-bottom:1px solid var(--color-divider); break-inside:avoid; }
+  .picon { width:56px; height:56px; display:grid; place-items:center; border:1px solid var(--color-divider); background-color:var(--color-surface); color:var(--color-accent); }
+  .pname { font-family:var(--font-heading); font-size:17px; font-weight:600; text-transform:uppercase; letter-spacing:.01em; }
+  .pline { font-size:12.5px; color:color-mix(in srgb,var(--color-text) 62%,transparent); margin-top:2px; }
+  .pspecs { font-size:11.5px; color:color-mix(in srgb,var(--color-text) 55%,transparent); margin-top:6px; }
+  .psku { font-size:10.5px; font-family:var(--font-heading); letter-spacing:.06em; color:color-mix(in srgb,var(--color-text) 45%,transparent); margin-top:4px; }
+  .pright { text-align:right; white-space:nowrap; }
+  .pprice { font-family:var(--font-heading); font-size:20px; font-weight:600; }
+  .pold { font-size:12px; text-decoration:line-through; color:color-mix(in srgb,var(--color-text) 42%,transparent); margin-left:6px; }
+  .pstock { font-size:11px; margin-top:4px; }
+</style>
+</head>
+<body>
+<doc-page margin="0.7in">
+
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;border-bottom:3px solid var(--color-text);padding-bottom:14px">
+    <div>
+      <div style="font-family:var(--font-heading);font-size:34px;font-weight:600;letter-spacing:.14em">GEBERIT</div>
+      <div style="font-family:var(--font-heading);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--color-accent);margin-top:4px">Онлайн-магазин · Каталог виробів 2026</div>
+    </div>
+    <div style="text-align:right;font-size:11px;color:color-mix(in srgb,var(--color-text) 55%,transparent);line-height:1.6">
+      Оригінальна продукція · Доставка по Україні<br>Довічна гарантія на кераміку<br>Ціни вказано з ПДВ, у гривнях
+    </div>
+  </div>
+
+  <div id="catalog"></div>
+
+  <div style="margin-top:40px;padding-top:14px;border-top:1px solid var(--color-divider);font-size:11px;color:color-mix(in srgb,var(--color-text) 50%,transparent);display:flex;justify-content:space-between">
+    <span>© 2026 Geberit · Демонстраційний прототип</span>
+    <span>Ціни та наявність можуть змінюватися</span>
+  </div>
+
+</doc-page>
+<script src="./doc-page.js"></script>
+<script>
+const CATS=[['flush','Змивні клавіші'],['frames','Інсталяції Duofix'],['wc','Унітази та біде'],['basin','Місце для вмивання'],['shower','Душ та водовідведення'],['piping','Трубопровідні системи']];
+const OUT=['aqmera','omega20','brenta'], PRE=['duofixbidet','setaplano'], LOW={variform:2,silent:4}, SALE={duofix112:0.15,sigma30:0.20,mepla:0.10};
+const ICONS={
+  flush:'<rect x="4" y="4" width="16" height="16" rx="1"/><rect x="8" y="8" width="3" height="8" rx="1.5"/><rect x="13" y="8" width="3" height="8" rx="1.5"/>',
+  frames:'<rect x="4" y="3" width="16" height="18"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="12" y1="9" x2="12" y2="21"/><line x1="4" y1="3" x2="20" y2="9"/>',
+  wc:'<path d="M6 4h8v5H6z"/><path d="M5 9h10a5 5 0 0 1-4 5v3h-2v-3a5 5 0 0 1-4-5z"/>',
+  basin:'<path d="M4 11h16v1a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M12 11V6a2 2 0 0 1 2-2h2"/>',
+  shower:'<path d="M12 3v3"/><path d="M6 9a6 6 0 0 1 12 0z"/><line x1="9" y1="13" x2="9" y2="15"/><line x1="12" y1="14" x2="12" y2="17"/><line x1="15" y1="13" x2="15" y2="15"/>',
+  piping:'<rect x="2" y="7" width="4" height="4"/><rect x="14" y="14" width="4" height="4"/><path d="M6 9h6a4 4 0 0 1 4 4v1"/>'
+};
+const P=[
+  {id:'sigma50',cat:'flush',sku:'115.788.11',price:6490,name:'Sigma50',line:'Металева змивна клавіша, подвійний змив',specs:'Метал / скло · Хром глянець · Гарантія 5 років'},
+  {id:'sigma30',cat:'flush',sku:'115.883.KJ',price:2190,name:'Sigma30',line:'Класична подвійна клавіша',specs:'Пластик · Білий / хром · Гарантія 5 років'},
+  {id:'omega20',cat:'flush',sku:'115.085.KK',price:2690,name:'Omega20',line:'Клавіша для інсталяції Omega',specs:'Пластик / метал · Хром мат · Гарантія 5 років'},
+  {id:'duofix112',cat:'frames',sku:'111.003.00',price:4290,name:'Duofix',line:'Інсталяція для унітазу, 112 см',specs:'Сталь, порошкове покриття · 112 × 50 см · Гарантія 10 років'},
+  {id:'duofixbasic',cat:'frames',sku:'458.103.00',price:2990,name:'Duofix Basic',line:'Базова інсталяція, 112 см',specs:'Сталь · 112 × 50 см · Гарантія 10 років'},
+  {id:'duofixbidet',cat:'frames',sku:'111.520.00',price:4990,name:'Duofix Bidet',line:'Інсталяція для біде',specs:'Сталь · 112 × 50 см · Гарантія 10 років'},
+  {id:'aqualba',cat:'wc',sku:'146.140.11',price:38900,name:'AquaClean Alba',line:'Унітаз-біде для початківців',specs:'Кераміка KeraTect · Білий · Підвісний · Довічна гарантія'},
+  {id:'aqmera',cat:'wc',sku:'146.212.11',price:115000,name:'AquaClean Mera',line:'Унітаз-біде преміум-класу',specs:'Кераміка KeraTect · Білий / хром · Підвісний · Довічна гарантія'},
+  {id:'icon-wc',cat:'wc',sku:'204.000.00',price:8490,name:'iCon WC',line:'Підвісний унітаз Rimfree',specs:'Кераміка · Білий · Підвісний, Rimfree · Довічна гарантія'},
+  {id:'icon-basin',cat:'basin',sku:'124.060.00',price:7200,name:'iCon 60',line:'Умивальник 60 см',specs:'Кераміка · 60 × 48 см · Білий · Довічна гарантія'},
+  {id:'variform',cat:'basin',sku:'500.771.01',price:9800,name:'VariForm',line:'Накладна раковина, овал',specs:'Кераміка · 55 × 40 см · Білий · Довічна гарантія'},
+  {id:'brenta',cat:'basin',sku:'116.153.21',price:12400,name:'Brenta',line:'Змішувач для умивальника',specs:'Латунь, хром · Хром · На умивальник · Гарантія 5 років'},
+  {id:'cleanline',cat:'shower',sku:'154.440.00',price:14900,name:'CleanLine60',line:'Душовий канал, 30–90 см',specs:'Нержавіюча сталь · 30–90 см · Метал шліфований · Гарантія 5 років'},
+  {id:'setaplano',cat:'shower',sku:'154.281.11',price:21500,name:'Setaplano',line:'Душова поверхня',specs:'Мінеральний матеріал · 90 × 90 см · Білий альпін · Гарантія 5 років'},
+  {id:'mepla',cat:'piping',sku:'602.130.00',price:480,name:'Mepla',line:'Труба водопостачання, 20 мм',specs:'PE-Xb / алюміній · Ø 20 мм · Сірий · Гарантія 10 років',unit:'/м'},
+  {id:'silent',cat:'piping',sku:'307.000.14',price:690,name:'Silent-db20',line:'Система водовідведення',specs:'Мінерально-посилений PE · Ø 110 мм · Чорний · Гарантія 10 років',unit:'/м'}
+];
+const money=n=>Math.round(n).toLocaleString('uk-UA').replace(/[\s\u202f]/g,'\u00A0')+'\u00A0₴';
+const eff=p=>SALE[p.id]?Math.round(p.price*(1-SALE[p.id])/10)*10:p.price;
+function stock(p){ if(OUT.includes(p.id))return['Немає в наявності','color-mix(in srgb,var(--color-text) 45%,transparent)']; if(PRE.includes(p.id))return['Під замовлення · 2–3 тижні','#c07a2b']; if(LOW[p.id]!=null)return['Залишилось '+LOW[p.id]+' шт','#c07a2b']; return['В наявності','var(--color-accent)']; }
+let html='';
+for(const [cid,cname] of CATS){
+  const items=P.filter(p=>p.cat===cid);
+  html+='<div class="cat-head"><h2>'+cname+'</h2><span class="n">'+items.length+' виробів</span></div>';
+  for(const p of items){
+    const [slabel,scolor]=stock(p);
+    const priceStr=money(eff(p))+(p.unit?' '+p.unit:'');
+    const old=SALE[p.id]?'<span class="pold">'+money(p.price)+'</span>':'';
+    html+='<div class="prow"><div class="picon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'+ICONS[cid]+'</svg></div>'
+      +'<div><div class="pname">'+p.name+'</div><div class="pline">'+p.line+'</div><div class="pspecs">'+p.specs+'</div><div class="psku">Артикул '+p.sku+'</div></div>'
+      +'<div class="pright"><div class="pprice" style="color:'+(SALE[p.id]?'var(--color-accent)':'var(--color-text)')+'">'+priceStr+'</div>'+old+'<div class="pstock" style="color:'+scolor+'">'+slabel+'</div></div></div>';
+  }
+}
+document.getElementById('catalog').innerHTML=html;
+</script>
+</body>
+</html>

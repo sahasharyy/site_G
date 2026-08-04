@@ -64,9 +64,11 @@ route verifies it.
 - **Dashboard** — order count, revenue, product count, low/out-of-stock alerts, recent orders
 - **Products** — full CRUD: bilingual copy, price, sale rate, badge, unit, **stock status**,
   low-stock quantity, warranty eligibility, editable **specifications** and **finishes/colours**
+- **Bundles** — create/edit/delete promo bundles, picking member products and a set price
 - **Orders** — every order with customer/delivery/payment detail; update fulfilment status
   (reflected on the customer's `/orders` tracker)
 - **Promo codes** — create, activate/deactivate, delete
+- **Stores** — create/edit/delete showrooms shown on the public store locator
 
 Admin edits are reflected live on the storefront (pages render per-request).
 

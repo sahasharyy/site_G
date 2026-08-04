@@ -5,8 +5,10 @@ import { useRouter, usePathname } from "next/navigation";
 const LINKS = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/products", label: "Products" },
+  { href: "/admin/bundles", label: "Bundles" },
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/promos", label: "Promo codes" },
+  { href: "/admin/stores", label: "Stores" },
 ];
 
 export function AdminNav() {

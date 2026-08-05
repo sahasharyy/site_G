@@ -15,6 +15,7 @@ import { pname, priceLabel, ratingCountOf, ratingOf, stockInfo } from "@/lib/pri
 import { sortProducts } from "@/lib/listing";
 import { BlueprintCorners } from "@/components/blueprint-corners";
 import { ProductCard } from "@/components/product-card";
+import { ReviewsSection } from "@/components/reviews-section";
 import { notFound } from "next/navigation";
 
 export function ProductDetailView({ id }: { id: string }) {
@@ -195,33 +196,7 @@ export function ProductDetailView({ id }: { id: string }) {
         </div>
       </section>
 
-      <section style={{ margin: "48px 0 0" }}>
-        <h2 style={{ margin: "0 0 18px", fontSize: 24, textTransform: "uppercase" }}>{t.reviewsW}</h2>
-        {p.reviews.length > 0 ? (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(300px,1fr))", gap: 16 }}>
-            {p.reviews.map((rv) => (
-              <div key={rv.id} className="blueprint" style={{ background: "transparent", padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-                <BlueprintCorners />
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ font: "600 15px/1 var(--font-heading)" }}>{rv.author}</span>
-                  <span style={{ fontSize: 14, letterSpacing: 1 }}>
-                    <span style={{ color: "var(--color-accent)" }}>{"★★★★★".slice(0, rv.rating)}</span>
-                    <span style={{ color: "color-mix(in srgb,var(--color-text) 22%,transparent)" }}>{"★★★★★".slice(rv.rating)}</span>
-                  </span>
-                </div>
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "color-mix(in srgb,var(--color-text) 75%,transparent)" }}>
-                  {lang === "en" ? rv.textEn : rv.textUa}
-                </p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="blueprint" style={{ background: "transparent", padding: 28, textAlign: "center" }}>
-            <BlueprintCorners />
-            <p style={{ margin: 0, fontSize: 14, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>{t.noReviewsW}</p>
-          </div>
-        )}
-      </section>
+      <ReviewsSection key={p.id} product={p} />
 
       <section style={{ margin: "48px 0 12px" }}>
         <h2 style={{ margin: "0 0 18px", fontSize: 24, textTransform: "uppercase" }}>{t.related}</h2>

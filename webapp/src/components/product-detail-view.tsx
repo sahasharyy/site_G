@@ -8,7 +8,7 @@ import { useCart } from "@/context/cart-context";
 import { useWishlist } from "@/context/wishlist-context";
 import { useCompare } from "@/context/compare-context";
 import { useToast } from "@/context/toast-context";
-import { CategoryIcon } from "@/lib/icons";
+import { ProductThumb } from "./product-thumb";
 import { specLabel } from "@/lib/i18n";
 import { money } from "@/lib/money";
 import { pname, priceLabel, ratingCountOf, ratingOf, stockInfo } from "@/lib/pricing";
@@ -92,7 +92,7 @@ export function ProductDetailView({ id }: { id: string }) {
             {p.sku}
           </span>
           <div style={{ color: "var(--color-accent)" }}>
-            <CategoryIcon cat={p.categoryId} size={150} strokeWidth={1} />
+            <ProductThumb product={p} iconSize={150} strokeWidth={1} fit="contain" />
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

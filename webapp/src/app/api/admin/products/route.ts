@@ -3,11 +3,12 @@ import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-guard";
 import { toProductDTO } from "@/lib/serialize";
 import { parseProductInput, ValidationError } from "@/lib/admin-products";
+import { productInclude } from "@/lib/queries";
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const rows = await prisma.product.findMany({
-    include: { specs: true, finishes: true, reviews: true },
+    include: productInclude,
     orderBy: [{ categoryId: "asc" }, { nameUa: "asc" }],
   });
   return NextResponse.json({ products: rows.map(toProductDTO) });
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
       specs: { create: input.specs.map((s, i) => ({ key: s.key, valueUa: s.valueUa, valueEn: s.valueEn, order: i })) },
       finishes: { create: input.finishes.map((f, i) => ({ labelUa: f.labelUa, labelEn: f.labelEn, swatch: f.swatch, order: i })) },
     },
-    include: { specs: true, finishes: true, reviews: true },
+    include: productInclude,
   });
 
   return NextResponse.json({ product: toProductDTO(created) });

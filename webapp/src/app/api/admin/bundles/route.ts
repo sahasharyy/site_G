@@ -3,11 +3,12 @@ import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-guard";
 import { toBundleDTO } from "@/lib/serialize";
 import { parseBundleInput, ValidationError } from "@/lib/admin-content";
+import { productInclude } from "@/lib/queries";
 
 const bundleInclude = {
   items: {
     orderBy: { order: "asc" as const },
-    include: { product: { include: { specs: true, finishes: true, reviews: true } } },
+    include: { product: { include: productInclude } },
   },
 };
 

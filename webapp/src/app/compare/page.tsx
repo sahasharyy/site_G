@@ -6,7 +6,7 @@ import { useCompare } from "@/context/compare-context";
 import { useCatalog } from "@/context/catalog-context";
 import { useCart } from "@/context/cart-context";
 import { useToast } from "@/context/toast-context";
-import { CategoryIcon } from "@/lib/icons";
+import { ProductThumb } from "@/components/product-thumb";
 import { specLabel } from "@/lib/i18n";
 import { priceLabel, pname } from "@/lib/pricing";
 import { BlueprintCorners } from "@/components/blueprint-corners";
@@ -41,8 +41,8 @@ export default function ComparePage() {
                 {items.map((p) => (
                   <th key={p.id} style={{ verticalAlign: "top", padding: 12 }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 150 }}>
-                      <div style={{ width: "100%", aspectRatio: "4/3", display: "grid", placeItems: "center", border: "1px solid var(--color-divider)", backgroundColor: "var(--color-surface)", color: "var(--color-accent)" }}>
-                        <CategoryIcon cat={p.categoryId} size={40} />
+                      <div style={{ position: "relative", overflow: "hidden", width: "100%", aspectRatio: "4/3", display: "grid", placeItems: "center", border: "1px solid var(--color-divider)", backgroundColor: "var(--color-surface)", color: "var(--color-accent)" }}>
+                        <ProductThumb product={p} iconSize={40} />
                       </div>
                       <div onClick={() => router.push(`/product/${p.id}`)} style={{ cursor: "pointer", font: "600 16px/1 var(--font-heading)", textTransform: "uppercase", color: "var(--color-text)" }}>
                         {pname(p, lang)}

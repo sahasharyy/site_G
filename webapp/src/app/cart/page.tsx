@@ -6,10 +6,10 @@ import { useCart } from "@/context/cart-context";
 import { usePromo } from "@/context/promo-context";
 import { useCatalog } from "@/context/catalog-context";
 import { useCartLines } from "@/hooks/use-cart-lines";
-import { CategoryIcon } from "@/lib/icons";
 import { money } from "@/lib/money";
 import { deliveryCost } from "@/lib/pricing";
 import { BlueprintCorners } from "@/components/blueprint-corners";
+import { ProductThumb } from "@/components/product-thumb";
 
 export default function CartPage() {
   const router = useRouter();
@@ -49,8 +49,8 @@ export default function CartPage() {
             const finish = line.finish != null ? product.finishes[line.finish] : null;
             return (
               <div key={key} style={{ display: "flex", gap: 16, alignItems: "center", padding: 16, borderBottom: "1px solid color-mix(in srgb,var(--color-text) 8%,transparent)" }}>
-                <div style={{ width: 76, height: 76, flex: "none", display: "grid", placeItems: "center", border: "1px solid var(--color-divider)", backgroundColor: "var(--color-surface)", color: "var(--color-accent)" }}>
-                  <CategoryIcon cat={product.categoryId} size={30} />
+                <div style={{ position: "relative", overflow: "hidden", width: 76, height: 76, flex: "none", display: "grid", placeItems: "center", border: "1px solid var(--color-divider)", backgroundColor: "var(--color-surface)", color: "var(--color-accent)" }}>
+                  <ProductThumb product={product} iconSize={30} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div onClick={() => router.push(`/product/${product.id}`)} style={{ cursor: "pointer", font: "600 17px/1 var(--font-heading)", textTransform: "uppercase" }}>

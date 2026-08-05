@@ -41,6 +41,9 @@ export interface ProductDTO {
   stockStatus: StockStatus;
   lowQty: number | null;
   warrantyEligible: boolean;
+  hasImage: boolean;
+  /** Millisecond timestamp of the image's last update, for cache-busting the <img> src. */
+  imageVersion: number | null;
   specs: SpecDTO[];
   finishes: FinishDTO[];
   reviews: ReviewDTO[];

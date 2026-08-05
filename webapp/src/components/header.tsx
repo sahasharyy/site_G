@@ -7,7 +7,7 @@ import { useCart, keyOfLine } from "@/context/cart-context";
 import { useWishlist } from "@/context/wishlist-context";
 import { useRecent } from "@/context/recent-context";
 import { useCatalog } from "@/context/catalog-context";
-import { CategoryIcon } from "@/lib/icons";
+import { ProductThumb } from "./product-thumb";
 import { effPrice } from "@/lib/pricing";
 import { money } from "@/lib/money";
 
@@ -227,6 +227,8 @@ export function Header() {
                         <div key={key} style={{ display: "flex", gap: 10, alignItems: "center" }}>
                           <div
                             style={{
+                              position: "relative",
+                              overflow: "hidden",
                               width: 44,
                               height: 44,
                               flex: "none",
@@ -237,7 +239,7 @@ export function Header() {
                               color: "var(--color-accent)",
                             }}
                           >
-                            <CategoryIcon cat={p.categoryId} size={26} />
+                            <ProductThumb product={p} iconSize={26} />
                           </div>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ font: "600 14px/1.05 var(--font-heading)", textTransform: "uppercase" }}>

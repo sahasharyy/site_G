@@ -3,13 +3,14 @@ import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-guard";
 import { toProductDTO } from "@/lib/serialize";
 import { parseProductInput, ValidationError } from "@/lib/admin-products";
+import { productInclude } from "@/lib/queries";
 
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
   if (!(await isAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await ctx.params;
   const row = await prisma.product.findUnique({
     where: { id },
-    include: { specs: true, finishes: true, reviews: true },
+    include: productInclude,
   });
   if (!row) return NextResponse.json({ error: "not_found" }, { status: 404 });
   return NextResponse.json({ product: toProductDTO(row) });
@@ -65,7 +66,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
         specs: { create: input.specs.map((s, i) => ({ key: s.key, valueUa: s.valueUa, valueEn: s.valueEn, order: i })) },
         finishes: { create: input.finishes.map((f, i) => ({ labelUa: f.labelUa, labelEn: f.labelEn, swatch: f.swatch, order: i })) },
       },
-      include: { specs: true, finishes: true, reviews: true },
+      include: productInclude,
     });
   });
 

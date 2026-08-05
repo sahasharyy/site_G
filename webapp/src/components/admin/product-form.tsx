@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BlueprintCorners } from "@/components/blueprint-corners";
 import type { CategoryDTO, ProductDTO, StockStatus } from "@/lib/types";
@@ -54,6 +54,50 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Image state (edit mode only — the product must exist to attach an image).
+  const [hasImage, setHasImage] = useState(product?.hasImage ?? false);
+  const [imageVersion, setImageVersion] = useState<number | null>(product?.imageVersion ?? null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const uploadImage = async (file: File) => {
+    if (!isEdit) return;
+    setImageBusy(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/admin/products/${product!.id}/image`, { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Could not upload the image.");
+        return;
+      }
+      setHasImage(true);
+      setImageVersion(data.version ?? Date.now());
+      router.refresh();
+    } finally {
+      setImageBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const removeImage = async () => {
+    if (!isEdit) return;
+    setImageBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/products/${product!.id}/image`, { method: "DELETE" });
+      if (res.ok) {
+        setHasImage(false);
+        setImageVersion(null);
+        router.refresh();
+      }
+    } finally {
+      setImageBusy(false);
+    }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,6 +213,48 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
           <label className="field"><label>Description (UA)</label><textarea className="input" value={descUa} onChange={(e) => setDescUa(e.target.value)} /></label>
           <label className="field"><label>Description (EN)</label><textarea className="input" value={descEn} onChange={(e) => setDescEn(e.target.value)} /></label>
         </div>
+      </section>
+
+      <section className="blueprint" style={{ background: "transparent", padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+        <BlueprintCorners />
+        <h2 style={{ margin: 0, fontSize: 16, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--color-accent)" }}>Photo</h2>
+        {isEdit ? (
+          <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
+            <div style={{ position: "relative", overflow: "hidden", width: 140, height: 140, flex: "none", display: "grid", placeItems: "center", border: "1px solid var(--color-divider)", backgroundColor: "var(--color-surface)", color: "color-mix(in srgb,var(--color-text) 40%,transparent)" }}>
+              {hasImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/api/images/${product!.id}?v=${imageVersion ?? ""}`} alt={nameEn} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : (
+                <span style={{ fontSize: 12 }}>No photo</span>
+              )}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <p style={{ margin: 0, fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)", maxWidth: "40ch" }}>
+                JPEG, PNG or WebP, up to 3 MB. Replaces the blueprint placeholder across the storefront.
+              </p>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={imageBusy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) uploadImage(f);
+                }}
+                style={{ fontSize: 13 }}
+              />
+              {hasImage && (
+                <button type="button" className="btn btn-secondary" onClick={removeImage} disabled={imageBusy} style={{ alignSelf: "flex-start", color: "#c0392b", borderColor: "#c0392b" }}>
+                  Remove photo
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: 13, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>
+            Create the product first, then reopen it to upload a photo.
+          </p>
+        )}
       </section>
 
       <section className="blueprint" style={{ background: "transparent", padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>

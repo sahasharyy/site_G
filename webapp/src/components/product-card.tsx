@@ -7,7 +7,7 @@ import { useWishlist } from "@/context/wishlist-context";
 import { useCompare } from "@/context/compare-context";
 import { useToast } from "@/context/toast-context";
 import { useCatalog } from "@/context/catalog-context";
-import { CategoryIcon } from "@/lib/icons";
+import { ProductThumb } from "./product-thumb";
 import { pname, priceLabel, ratingOf, ratingCountOf, stockInfo } from "@/lib/pricing";
 import { money } from "@/lib/money";
 import { BlueprintCorners } from "./blueprint-corners";
@@ -55,7 +55,7 @@ export function ProductCard({ product }: { product: ProductDTO }) {
           onClick={goView}
           style={{ position: "absolute", inset: 0, cursor: "pointer", display: "grid", placeItems: "center" }}
         >
-          <CategoryIcon cat={product.categoryId} size={72} />
+          <ProductThumb product={product} iconSize={72} />
         </div>
         {product.badge && (
           <span className="tag tag-accent" style={{ position: "absolute", top: 10, left: 10 }}>

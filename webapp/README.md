@@ -63,7 +63,9 @@ route verifies it.
 
 - **Dashboard** — order count, revenue, product count, low/out-of-stock alerts, recent orders
 - **Products** — full CRUD: bilingual copy, price, sale rate, badge, unit, **stock status**,
-  low-stock quantity, warranty eligibility, editable **specifications** and **finishes/colours**
+  low-stock quantity, warranty eligibility, editable **specifications** and **finishes/colours**,
+  and a **product photo** upload (JPEG/PNG/WebP ≤ 3 MB, stored in the DB and served by
+  `/api/images/[id]`; the storefront falls back to the blueprint icon when there's no photo)
 - **Bundles** — create/edit/delete promo bundles, picking member products and a set price
 - **Orders** — every order with customer/delivery/payment detail; update fulfilment status
   (reflected on the customer's `/orders` tracker)

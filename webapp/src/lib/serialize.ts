@@ -24,6 +24,7 @@ type ProductWithRelations = PrismaProduct & {
   specs: PrismaSpec[];
   finishes: PrismaFinish[];
   reviews: PrismaReview[];
+  image?: { updatedAt: Date } | null;
 };
 
 export function toProductDTO(p: ProductWithRelations): ProductDTO {
@@ -45,6 +46,8 @@ export function toProductDTO(p: ProductWithRelations): ProductDTO {
     stockStatus: p.stockStatus,
     lowQty: p.lowQty ?? null,
     warrantyEligible: p.warrantyEligible,
+    hasImage: !!p.image,
+    imageVersion: p.image ? p.image.updatedAt.getTime() : null,
     specs: p.specs
       .slice()
       .sort((a, b) => a.order - b.order)

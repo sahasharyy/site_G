@@ -28,6 +28,19 @@ enum PayMethod {
   CASH
 }
 
+enum AdminRole {
+  OWNER
+  EDITOR
+}
+
+model AdminUser {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  passwordHash String
+  role         AdminRole @default(EDITOR)
+  createdAt    DateTime  @default(now())
+}
+
 model Category {
   id       String    @id
   nameUa   String

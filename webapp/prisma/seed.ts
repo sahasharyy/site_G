@@ -1,8 +1,15 @@
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { scryptSync, randomBytes } from "crypto";
 
 const adapter = new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:./dev.db" });
 const prisma = new PrismaClient({ adapter });
+
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
 
 type Loc = { ua: string; en: string };
 type SpecDef = { k: string; v: Loc };
@@ -369,6 +376,16 @@ async function main() {
       update: { rate },
       create: { code, rate },
     });
+  }
+
+  // Bootstrap the initial OWNER admin account from env (defaults documented in .env.example).
+  if ((await prisma.adminUser.count()) === 0) {
+    const username = process.env.ADMIN_USERNAME || "admin";
+    const password = process.env.ADMIN_PASSWORD || "geberit-admin";
+    await prisma.adminUser.create({
+      data: { username, passwordHash: hashPassword(password), role: "OWNER" },
+    });
+    console.log(`Seeded owner admin "${username}".`);
   }
 
   console.log("Seed complete.");

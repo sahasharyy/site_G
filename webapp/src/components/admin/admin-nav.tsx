@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter, usePathname } from "next/navigation";
+import type { AdminRole } from "@/lib/admin-auth";
 
-const LINKS = [
+const LINKS: { href: string; label: string; ownerOnly?: boolean }[] = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/products", label: "Products" },
   { href: "/admin/bundles", label: "Bundles" },
@@ -10,11 +11,13 @@ const LINKS = [
   { href: "/admin/reviews", label: "Reviews" },
   { href: "/admin/promos", label: "Promo codes" },
   { href: "/admin/stores", label: "Stores" },
+  { href: "/admin/users", label: "Admins", ownerOnly: true },
 ];
 
-export function AdminNav() {
+export function AdminNav({ role }: { role: AdminRole }) {
   const router = useRouter();
   const pathname = usePathname();
+  const links = LINKS.filter((l) => !l.ownerOnly || role === "OWNER");
 
   const logout = async () => {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -37,11 +40,14 @@ export function AdminNav() {
         top: 0,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 20, paddingInline: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, paddingInline: 8 }}>
         <span style={{ font: "600 20px/1 var(--font-heading)", letterSpacing: ".14em" }}>GEBERIT</span>
         <span style={{ font: "600 10px/1 var(--font-heading)", letterSpacing: ".1em", color: "var(--color-accent)", textTransform: "uppercase" }}>Admin</span>
       </div>
-      {LINKS.map((l) => {
+      <span style={{ paddingInline: 8, marginBottom: 16, fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase", color: "color-mix(in srgb,var(--color-text) 50%,transparent)" }}>
+        {role === "OWNER" ? "Owner" : "Editor"}
+      </span>
+      {links.map((l) => {
         const active = l.href === "/admin" ? pathname === "/admin" : pathname?.startsWith(l.href);
         return (
           <a

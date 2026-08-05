@@ -6,6 +6,7 @@ import { BlueprintCorners } from "@/components/blueprint-corners";
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -18,7 +19,7 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ username, password }),
       });
       if (res.ok) {
         router.push("/admin");
@@ -46,10 +47,14 @@ export default function AdminLoginPage() {
           Sign in to manage products, stock, orders and promo codes.
         </p>
         <label className="field">
-          <label>Password</label>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required />
+          <label>Username</label>
+          <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
         </label>
-        {error && <span style={{ fontSize: 13, color: "#c0392b" }}>Wrong password.</span>}
+        <label className="field">
+          <label>Password</label>
+          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        </label>
+        {error && <span style={{ fontSize: 13, color: "#c0392b" }}>Wrong username or password.</span>}
         <button type="submit" className="btn btn-primary" disabled={submitting} style={{ height: 44 }}>
           Log in
         </button>

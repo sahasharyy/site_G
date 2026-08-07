@@ -3,10 +3,23 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { AppShell } from "@/components/app-shell";
 import { getAllProducts, getAllCategories } from "@/lib/catalog";
+import { siteUrl, SITE_NAME, SITE_TAGLINE_EN } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Geberit — Online Store",
-  description: "Geberit sanitary systems — official online store prototype.",
+  metadataBase: new URL(siteUrl()),
+  title: {
+    default: `${SITE_NAME} — ${SITE_TAGLINE_EN}`,
+    template: `%s · ${SITE_NAME}`,
+  },
+  description: SITE_TAGLINE_EN,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — ${SITE_TAGLINE_EN}`,
+    description: SITE_TAGLINE_EN,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // The storefront reads live catalog/stock data (editable from the admin panel),

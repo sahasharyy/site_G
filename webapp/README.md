@@ -57,6 +57,15 @@ client is never trusted for money. Out-of-stock items are rejected server-side.
 
 Demo promo codes: `GEBERIT10`, `WATER15`, `DUOFIX20` (manage more in the admin panel).
 
+### SEO
+
+Product and category pages emit per-page `<title>` / meta description / canonical and
+Open Graph + Twitter cards (the OG image is the product photo when one is set). Product
+pages also embed **schema.org `Product` JSON-LD** (price, currency, availability,
+aggregate rating) for rich results. `/sitemap.xml` lists every category and product and
+`/robots.txt` disallows `/admin` and `/api`. Set `SITE_URL` so absolute URLs are correct
+in production.
+
 ## Admin panel
 
 Visit **`/admin`** (linked from the storefront footer). Log in with the seeded owner

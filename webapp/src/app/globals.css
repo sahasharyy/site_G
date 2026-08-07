@@ -276,10 +276,16 @@ textarea.input { min-height: 90px; resize: vertical; }
    ══════════════════════════════════════════════════════════════════════ */
 @keyframes gb-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes gb-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes gb-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
 
 .gb-navlinks { display: flex; gap: 18px; align-items: center; }
 .gb-headsearch { display: flex; align-items: center; }
-@media (max-width: 1080px) { .gb-navlinks { display: none; } }
+/* The hamburger appears only where the inline nav collapses. */
+.gb-burger { display: none; }
+@media (max-width: 1080px) {
+  .gb-navlinks { display: none; }
+  .gb-burger { display: inline-flex; }
+}
 @media (max-width: 720px) { .gb-headsearch { display: none; } }
 @media (max-width: 760px) {
   .gb-two { grid-template-columns: 1fr !important; }

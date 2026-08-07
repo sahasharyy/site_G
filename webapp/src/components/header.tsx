@@ -8,6 +8,7 @@ import { useWishlist } from "@/context/wishlist-context";
 import { useRecent } from "@/context/recent-context";
 import { useCatalog } from "@/context/catalog-context";
 import { ProductThumb } from "./product-thumb";
+import { MobileMenu } from "./mobile-menu";
 import { effPrice } from "@/lib/pricing";
 import { money } from "@/lib/money";
 
@@ -20,6 +21,7 @@ export function Header() {
   const { categories, productById } = useCatalog();
   const [query, setQuery] = useState("");
   const [miniOpen, setMiniOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const runSearch = (q: string) => {
     const query = q.trim();
@@ -51,6 +53,15 @@ export function Header() {
       }}
     >
       <div style={{ maxWidth: 1240, margin: "0 auto", display: "flex", alignItems: "center", gap: 20, padding: "14px 24px" }}>
+        <button
+          type="button"
+          className="gb-burger btn btn-secondary btn-icon"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Menu"
+          style={{ flex: "none", marginRight: -6 }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
         <div
           onClick={() => router.push("/")}
           style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 9, marginRight: 6 }}
@@ -292,6 +303,7 @@ export function Header() {
           )}
         </div>
       </div>
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>
   );
 }

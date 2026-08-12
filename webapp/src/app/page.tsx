@@ -145,7 +145,7 @@ export default function HomePage() {
               >
                 <BlueprintCorners />
                 <div style={{ width: 56, height: 56, flex: "none", display: "grid", placeItems: "center", border: "1px solid var(--color-divider)" }}>
-                  <CategoryIcon cat={c.id} size={30} />
+                  <CategoryIcon cat={c.icon} size={30} />
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                   <span style={{ font: "600 18px/1 var(--font-heading)", textTransform: "uppercase", letterSpacing: ".01em" }}>

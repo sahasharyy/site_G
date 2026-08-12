@@ -63,7 +63,7 @@ export function toProductDTO(p: ProductWithRelations): ProductDTO {
 }
 
 export function toCategoryDTO(c: PrismaCategory): CategoryDTO {
-  return { id: c.id, nameUa: c.nameUa, nameEn: c.nameEn, order: c.order };
+  return { id: c.id, nameUa: c.nameUa, nameEn: c.nameEn, icon: c.icon, order: c.order };
 }
 
 export function toBundleDTO(

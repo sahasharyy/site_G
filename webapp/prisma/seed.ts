@@ -291,10 +291,11 @@ const REVIEWS: Record<string, Array<{ a: string; r: number; ua: string; en: stri
 
 async function main() {
   for (const [i, c] of CATS.entries()) {
+    // The seeded ids double as icon keys (flush, frames, wc, …).
     await prisma.category.upsert({
       where: { id: c.id },
-      update: { nameUa: c.ua, nameEn: c.en, order: i },
-      create: { id: c.id, nameUa: c.ua, nameEn: c.en, order: i },
+      update: { nameUa: c.ua, nameEn: c.en, icon: c.id, order: i },
+      create: { id: c.id, nameUa: c.ua, nameEn: c.en, icon: c.id, order: i },
     });
   }
 

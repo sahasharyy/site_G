@@ -124,6 +124,9 @@ the catalog, orders, reviews, promos and stores but not admin accounts.
   `/api/images/[id]`; the storefront falls back to the blueprint icon when there's no photo),
   plus **linked products** — pick which items appear in this product's "Related products" row
   (in the order picked; leave empty for automatic same-category suggestions)
+- **Categories** — create/edit/delete categories with bilingual names, sort order and a
+  picker for which blueprint icon the storefront draws; deletion is refused while products
+  still reference the category
 - **Bundles** — create/edit/delete promo bundles, picking member products and a set price
 - **Orders** — every order with customer/delivery/payment detail; update fulfilment status
   (reflected on the customer's `/orders` tracker)

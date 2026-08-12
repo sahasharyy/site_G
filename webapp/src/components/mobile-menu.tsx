@@ -110,7 +110,7 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
         {categories.map((c) => (
           <button key={c.id} type="button" onClick={() => go(`/category/${c.id}`)} style={linkStyle}>
             <span style={{ width: 24, height: 24, display: "grid", placeItems: "center", color: "var(--color-accent)", flex: "none" }}>
-              <CategoryIcon cat={c.id} size={22} />
+              <CategoryIcon cat={c.icon} size={22} />
             </span>
             {lang === "en" ? c.nameEn : c.nameUa}
           </button>

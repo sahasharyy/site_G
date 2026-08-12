@@ -56,6 +56,8 @@ export interface CategoryDTO {
   id: string;
   nameUa: string;
   nameEn: string;
+  /** Blueprint icon key: flush | frames | wc | basin | shower | piping */
+  icon: string;
   order: number;
 }
 

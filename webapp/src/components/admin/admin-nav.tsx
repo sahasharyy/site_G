@@ -6,6 +6,7 @@ import type { AdminRole } from "@/lib/admin-auth";
 const LINKS: { href: string; label: string; ownerOnly?: boolean }[] = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/products", label: "Products" },
+  { href: "/admin/categories", label: "Categories" },
   { href: "/admin/bundles", label: "Bundles" },
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/reviews", label: "Reviews" },

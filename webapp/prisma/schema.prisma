@@ -38,6 +38,9 @@ model Category {
   id       String    @id
   nameUa   String
   nameEn   String
+  /// Which blueprint icon the storefront draws for this category.
+  /// One of: flush | frames | wc | basin | shower | piping
+  icon     String    @default("flush")
   order    Int       @default(0)
   products Product[]
 }

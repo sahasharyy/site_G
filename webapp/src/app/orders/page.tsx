@@ -131,7 +131,7 @@ export default function OrdersPage() {
                     return (
                       <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <div style={{ width: 34, height: 34, flex: "none", display: "grid", placeItems: "center", border: "1px solid var(--color-divider)", backgroundColor: "var(--color-surface)", color: "var(--color-accent)" }}>
-                          <CategoryIcon cat={cat?.id ?? it.catSnap} size={18} />
+                          <CategoryIcon cat={cat?.icon ?? it.catSnap} size={18} />
                         </div>
                         <span style={{ fontSize: 13 }}>{label}</span>
                       </div>

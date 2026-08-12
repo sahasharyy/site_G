@@ -1,5 +1,17 @@
 export class ValidationError extends Error {}
 
+/**
+ * Normalise a user-supplied identifier into a URL-safe slug: lowercase, with
+ * runs of unsupported characters collapsed to a single dash and no leading or
+ * trailing dashes.
+ */
+export function slugify(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 function str(v: unknown, field: string, { required = true } = {}): string {
   const s = typeof v === "string" ? v.trim() : "";
   if (required && !s) throw new ValidationError(`Field "${field}" is required`);
@@ -20,7 +32,7 @@ export function parseBundleInput(body: unknown, existingId?: string): BundleInpu
   if (typeof body !== "object" || body === null) throw new ValidationError("Invalid body");
   const b = body as Record<string, unknown>;
 
-  const id = existingId ?? str(b.id, "id").toLowerCase().replace(/[^a-z0-9-]/g, "-");
+  const id = existingId ?? slugify(str(b.id, "id"));
   if (!id) throw new ValidationError("Bundle id is required");
 
   const price = Math.max(0, Math.round(Number(b.price)));
@@ -39,6 +51,39 @@ export function parseBundleInput(body: unknown, existingId?: string): BundleInpu
     descEn: str(b.descEn, "descEn", { required: false }),
     price,
     itemIds,
+  };
+}
+
+/** Icon keys the storefront can draw for a category. */
+export const CATEGORY_ICONS = ["flush", "frames", "wc", "basin", "shower", "piping"] as const;
+
+export interface CategoryInput {
+  id: string;
+  nameUa: string;
+  nameEn: string;
+  icon: string;
+  order: number;
+}
+
+export function parseCategoryInput(body: unknown, existingId?: string): CategoryInput {
+  if (typeof body !== "object" || body === null) throw new ValidationError("Invalid body");
+  const b = body as Record<string, unknown>;
+
+  const id = existingId ?? slugify(str(b.id, "id"));
+  if (!id) throw new ValidationError("Category id is required");
+
+  const iconRaw = typeof b.icon === "string" ? b.icon.trim() : "";
+  const icon = (CATEGORY_ICONS as readonly string[]).includes(iconRaw) ? iconRaw : "flush";
+
+  const orderNum = Number(b.order);
+  const order = Number.isFinite(orderNum) ? Math.max(0, Math.round(orderNum)) : 0;
+
+  return {
+    id,
+    nameUa: str(b.nameUa, "nameUa"),
+    nameEn: str(b.nameEn, "nameEn"),
+    icon,
+    order,
   };
 }
 

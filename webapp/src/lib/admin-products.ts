@@ -1,3 +1,5 @@
+import { slugify } from "./admin-content";
+
 export interface ProductInputSpec {
   key: string;
   valueUa: string;
@@ -66,7 +68,7 @@ export function parseProductInput(body: unknown, existingId?: string): ProductIn
   if (typeof body !== "object" || body === null) throw new ValidationError("Invalid body");
   const b = body as Record<string, unknown>;
 
-  const id = existingId ?? str(b.id, "id").toLowerCase().replace(/[^a-z0-9-]/g, "-");
+  const id = existingId ?? slugify(str(b.id, "id"));
   if (!id) throw new ValidationError("Product id is required");
 
   const price = Math.max(0, Math.round(num(b.price, "price")));

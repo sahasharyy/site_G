@@ -1,0 +1,19 @@
+node_modules
+.next
+npm-debug.log*
+
+# Local state — the image builds its own seeded database
+dev.db
+dev.db-journal
+.env
+.env.local
+
+# Generated at build time by `prisma generate`
+src/generated
+
+.git
+.gitignore
+README.md
+Dockerfile
+.dockerignore
+docker-compose.yml

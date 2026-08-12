@@ -1,0 +1,29 @@
+services:
+  web:
+    build: .
+    image: geberit-store
+    ports:
+      - "3000:3000"
+    environment:
+      # Public origin — canonical URLs, Open Graph images, sitemap.
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      # Seeds the initial OWNER admin on first start. Change these.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-geberit-admin}
+      # Signs the admin session cookie. Generate with:
+      #   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?set ADMIN_SESSION_SECRET}
+      DATABASE_URL: file:/data/app.db
+    volumes:
+      # Persists the SQLite database (products, orders, images) across restarts.
+      - geberit-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  geberit-data:

@@ -19,7 +19,15 @@ interface FinishRow {
 
 const SPEC_KEYS = ["material", "color", "size", "mount", "warranty"];
 
-export function ProductForm({ categories, product }: { categories: CategoryDTO[]; product?: ProductDTO }) {
+export function ProductForm({
+  categories,
+  product,
+  allProducts,
+}: {
+  categories: CategoryDTO[];
+  product?: ProductDTO;
+  allProducts: ProductDTO[];
+}) {
   const router = useRouter();
   const isEdit = !!product;
 
@@ -46,6 +54,7 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
   const [finishes, setFinishes] = useState<FinishRow[]>(
     product?.finishes.map((f) => ({ labelUa: f.labelUa, labelEn: f.labelEn, swatch: f.swatch })) ?? []
   );
+  const [relatedIds, setRelatedIds] = useState<string[]>(product?.relatedIds ?? []);
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -118,6 +127,7 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
       warrantyEligible,
       specs,
       finishes,
+      relatedIds,
     };
     try {
       const res = await fetch(isEdit ? `/api/admin/products/${product!.id}` : "/api/admin/products", {
@@ -344,6 +354,43 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
             </button>
           </div>
         ))}
+      </section>
+
+      <section className="blueprint" style={{ background: "transparent", padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+        <BlueprintCorners />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+          <h2 style={{ margin: 0, fontSize: 16, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--color-accent)" }}>Linked products</h2>
+          {relatedIds.length > 0 && (
+            <button type="button" className="btn btn-ghost" onClick={() => setRelatedIds([])}>Clear all</button>
+          )}
+        </div>
+        <p style={{ margin: 0, fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)", maxWidth: "62ch" }}>
+          Shown in the “Related products” row on this product’s page, in the order picked.
+          Leave empty to fall back to automatic suggestions from the same category.
+          {relatedIds.length > 0 && <> Currently <strong>{relatedIds.length}</strong> linked.</>}
+        </p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))", gap: 6 }}>
+          {allProducts
+            .filter((op) => op.id !== product?.id)
+            .map((op) => {
+              const checked = relatedIds.includes(op.id);
+              const position = relatedIds.indexOf(op.id) + 1;
+              return (
+                <label key={op.id} className="radio" style={{ gap: 8, fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      setRelatedIds((prev) => (prev.includes(op.id) ? prev.filter((x) => x !== op.id) : [...prev, op.id]))
+                    }
+                    style={{ position: "static", width: "auto", height: "auto", opacity: 1, pointerEvents: "auto", accentColor: "var(--color-accent)" }}
+                  />
+                  {checked && <span style={{ color: "var(--color-accent)", fontWeight: 600 }}>{position}.</span>}
+                  {op.nameEn}
+                </label>
+              );
+            })}
+        </div>
       </section>
 
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>

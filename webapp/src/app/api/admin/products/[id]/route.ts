@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-guard";
 import { toProductDTO } from "@/lib/serialize";
-import { parseProductInput, ValidationError } from "@/lib/admin-products";
+import { parseProductInput, assertRelatedIdsExist, ValidationError } from "@/lib/admin-products";
 import { productInclude } from "@/lib/queries";
 
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -41,9 +41,19 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
   const cat = await prisma.category.findUnique({ where: { id: input.categoryId } });
   if (!cat) return NextResponse.json({ error: `Unknown category "${input.categoryId}"` }, { status: 400 });
 
+  try {
+    await assertRelatedIdsExist(input.relatedIds, (ids) =>
+      prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true } })
+    );
+  } catch (err) {
+    if (err instanceof ValidationError) return NextResponse.json({ error: err.message }, { status: 400 });
+    throw err;
+  }
+
   const updated = await prisma.$transaction(async (tx) => {
     await tx.spec.deleteMany({ where: { productId: id } });
     await tx.finish.deleteMany({ where: { productId: id } });
+    await tx.productLink.deleteMany({ where: { productId: id } });
     return tx.product.update({
       where: { id },
       data: {
@@ -65,6 +75,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
         warrantyEligible: input.warrantyEligible,
         specs: { create: input.specs.map((s, i) => ({ key: s.key, valueUa: s.valueUa, valueEn: s.valueEn, order: i })) },
         finishes: { create: input.finishes.map((f, i) => ({ labelUa: f.labelUa, labelEn: f.labelEn, swatch: f.swatch, order: i })) },
+        links: { create: input.relatedIds.map((relatedId, i) => ({ relatedId, order: i })) },
       },
       include: productInclude,
     });

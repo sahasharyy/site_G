@@ -29,9 +29,22 @@ export interface ProductInput {
   warrantyEligible: boolean;
   specs: ProductInputSpec[];
   finishes: ProductInputFinish[];
+  relatedIds: string[];
 }
 
 export class ValidationError extends Error {}
+
+/** Throws when any of the given related-product ids doesn't exist. */
+export async function assertRelatedIdsExist(
+  relatedIds: string[],
+  findMany: (ids: string[]) => Promise<{ id: string }[]>
+): Promise<void> {
+  if (relatedIds.length === 0) return;
+  const found = await findMany(relatedIds);
+  const known = new Set(found.map((p) => p.id));
+  const missing = relatedIds.filter((id) => !known.has(id));
+  if (missing.length) throw new ValidationError(`Unknown linked products: ${missing.join(", ")}`);
+}
 
 function str(v: unknown, field: string, { required = true } = {}): string {
   const s = typeof v === "string" ? v.trim() : "";
@@ -99,6 +112,11 @@ export function parseProductInput(body: unknown, existingId?: string): ProductIn
     })
     .filter((f) => f.labelUa || f.labelEn);
 
+  // Curated related products: de-duplicated, never self-referencing.
+  const relatedIds = Array.from(
+    new Set((Array.isArray(b.relatedIds) ? b.relatedIds : []).map((x) => String(x).trim()).filter(Boolean))
+  ).filter((rid) => rid !== id);
+
   return {
     id,
     categoryId: str(b.categoryId, "categoryId"),
@@ -119,5 +137,6 @@ export function parseProductInput(body: unknown, existingId?: string): ProductIn
     warrantyEligible: Boolean(b.warrantyEligible),
     specs,
     finishes,
+    relatedIds,
   };
 }

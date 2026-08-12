@@ -8,4 +8,7 @@ export const productInclude = {
   finishes: true,
   reviews: true,
   image: { select: { updatedAt: true } },
+  // Curated related products — ids only; the client resolves them from the
+  // catalog it already holds, so this stays cheap on listing queries.
+  links: { select: { relatedId: true, order: true }, orderBy: { order: "asc" } },
 } as const;

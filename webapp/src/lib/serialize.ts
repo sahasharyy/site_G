@@ -25,6 +25,7 @@ type ProductWithRelations = PrismaProduct & {
   finishes: PrismaFinish[];
   reviews: PrismaReview[];
   image?: { updatedAt: Date } | null;
+  links?: { relatedId: string; order: number }[];
 };
 
 export function toProductDTO(p: ProductWithRelations): ProductDTO {
@@ -48,6 +49,7 @@ export function toProductDTO(p: ProductWithRelations): ProductDTO {
     warrantyEligible: p.warrantyEligible,
     hasImage: !!p.image,
     imageVersion: p.image ? p.image.updatedAt.getTime() : null,
+    relatedIds: (p.links ?? []).slice().sort((a, b) => a.order - b.order).map((l) => l.relatedId),
     specs: p.specs
       .slice()
       .sort((a, b) => a.order - b.order)

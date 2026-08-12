@@ -43,15 +43,22 @@ export function ProductDetailView({ id }: { id: string }) {
   const wished = wishlist.has(p.id);
   const inCompare = compare.has(p.id);
 
+  // Curated links win; otherwise fall back to popular items from the same category.
+  const curated = p.relatedIds
+    .map((id) => products.find((x) => x.id === id))
+    .filter((x): x is NonNullable<typeof x> => !!x && x.id !== p.id);
+
   const relSameCat = sortProducts(
     products.filter((x) => x.categoryId === p.categoryId && x.id !== p.id),
     "popular"
   );
-  const related = (
+  const auto = (
     relSameCat.length < 4
       ? relSameCat.concat(sortProducts(products.filter((x) => x.categoryId !== p.categoryId), "popular").slice(0, 4 - relSameCat.length))
       : relSameCat
   ).slice(0, 4);
+
+  const related = curated.length > 0 ? curated : auto;
 
   const onAdd = () => {
     if (!stock.in) return;

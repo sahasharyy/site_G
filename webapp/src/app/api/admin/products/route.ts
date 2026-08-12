@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-guard";
 import { toProductDTO } from "@/lib/serialize";
-import { parseProductInput, ValidationError } from "@/lib/admin-products";
+import { parseProductInput, assertRelatedIdsExist, ValidationError } from "@/lib/admin-products";
 import { productInclude } from "@/lib/queries";
 
 export async function GET() {
@@ -37,6 +37,15 @@ export async function POST(request: Request) {
   const cat = await prisma.category.findUnique({ where: { id: input.categoryId } });
   if (!cat) return NextResponse.json({ error: `Unknown category "${input.categoryId}"` }, { status: 400 });
 
+  try {
+    await assertRelatedIdsExist(input.relatedIds, (ids) =>
+      prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true } })
+    );
+  } catch (err) {
+    if (err instanceof ValidationError) return NextResponse.json({ error: err.message }, { status: 400 });
+    throw err;
+  }
+
   const created = await prisma.product.create({
     data: {
       id: input.id,
@@ -58,6 +67,7 @@ export async function POST(request: Request) {
       warrantyEligible: input.warrantyEligible,
       specs: { create: input.specs.map((s, i) => ({ key: s.key, valueUa: s.valueUa, valueEn: s.valueEn, order: i })) },
       finishes: { create: input.finishes.map((f, i) => ({ labelUa: f.labelUa, labelEn: f.labelEn, swatch: f.swatch, order: i })) },
+      links: { create: input.relatedIds.map((relatedId, i) => ({ relatedId, order: i })) },
     },
     include: productInclude,
   });

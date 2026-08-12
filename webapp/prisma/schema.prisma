@@ -70,8 +70,25 @@ model Product {
   bundleItems  BundleItem[]
   orderItems   OrderItem[]
   image        ProductImage?
+  links        ProductLink[] @relation("ProductLinks")
+  linkedFrom   ProductLink[] @relation("ProductLinkTargets")
 
   @@index([categoryId])
+}
+
+/// Editorially curated "related products" shown on a product page.
+/// When a product has no links, the storefront falls back to an automatic
+/// same-category list.
+model ProductLink {
+  id        Int     @id @default(autoincrement())
+  productId String
+  product   Product @relation("ProductLinks", fields: [productId], references: [id], onDelete: Cascade)
+  relatedId String
+  related   Product @relation("ProductLinkTargets", fields: [relatedId], references: [id], onDelete: Cascade)
+  order     Int     @default(0)
+
+  @@unique([productId, relatedId])
+  @@index([productId])
 }
 
 model ProductImage {

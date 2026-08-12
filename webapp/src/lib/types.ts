@@ -45,6 +45,8 @@ export interface ProductDTO {
   hasImage: boolean;
   /** Millisecond timestamp of the image's last update, for cache-busting the <img> src. */
   imageVersion: number | null;
+  /** Curated related-product ids, in display order. Empty → storefront auto-picks. */
+  relatedIds: string[];
   specs: SpecDTO[];
   finishes: FinishDTO[];
   reviews: ReviewDTO[];

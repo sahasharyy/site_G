@@ -55,10 +55,6 @@ export async function placeOrder(input: PlaceOrderInput) {
       unavailable.push(line.id);
       return null;
     }
-    if (p.stockStatus === "OUT_OF_STOCK") {
-      unavailable.push(p.id);
-      return null;
-    }
     const finish = line.finish != null ? p.finishes.find((f) => f.order === line.finish) : null;
     const unitPrice = effPrice({ price: p.price, saleRate: p.saleRate, id: p.id });
     return {
@@ -74,6 +70,21 @@ export async function placeOrder(input: PlaceOrderInput) {
   }
 
   const validLines = lines.filter((l): l is NonNullable<typeof l> => l !== null);
+
+  // Inventory check: pre-order items aren't gated; everything else needs enough
+  // on-hand stock across all of its cart lines (finish variants share one count).
+  const requestedByProduct = new Map<string, number>();
+  for (const l of validLines) {
+    requestedByProduct.set(l.product.id, (requestedByProduct.get(l.product.id) ?? 0) + l.qty);
+  }
+  const insufficient: string[] = [];
+  for (const [pid, qty] of requestedByProduct) {
+    const p = byId.get(pid)!;
+    if (!p.preorder && p.stockQty < qty) insufficient.push(pid);
+  }
+  if (insufficient.length > 0) {
+    throw new OrderError("unavailable_items", "Not enough stock for some items", { ids: insufficient });
+  }
   const subtotal = validLines.reduce((a, l) => a + l.unitPrice * l.qty, 0);
 
   let promoCode: string | null = null;
@@ -125,18 +136,14 @@ export async function placeOrder(input: PlaceOrderInput) {
     include: { items: true },
   });
 
-  // Simple stock bookkeeping: low-stock counters drop with each purchase.
-  for (const l of validLines) {
-    if (l.product.stockStatus === "LOW_STOCK" && l.product.lowQty != null) {
-      const remaining = l.product.lowQty - l.qty;
-      await prisma.product.update({
-        where: { id: l.product.id },
-        data:
-          remaining <= 0
-            ? { stockStatus: "OUT_OF_STOCK", lowQty: 0 }
-            : { lowQty: remaining },
-      });
-    }
+  // Decrement on-hand stock for every non-pre-order product (clamped at zero).
+  for (const [pid, qty] of requestedByProduct) {
+    const p = byId.get(pid)!;
+    if (p.preorder) continue;
+    await prisma.product.update({
+      where: { id: pid },
+      data: { stockQty: Math.max(0, p.stockQty - qty) },
+    });
   }
 
   return order;

@@ -1,3 +1,4 @@
+/** Derived, for badge display only — the source of truth is stockQty + preorder. */
 export type StockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" | "PREORDER";
 export type ShipMethod = "NP" | "COURIER" | "PICKUP";
 export type PayMethod = "CARD" | "CASH";
@@ -38,8 +39,8 @@ export interface ProductDTO {
   popularity: number;
   badge: string | null;
   unit: string | null;
-  stockStatus: StockStatus;
-  lowQty: number | null;
+  stockQty: number;
+  preorder: boolean;
   warrantyEligible: boolean;
   hasImage: boolean;
   /** Millisecond timestamp of the image's last update, for cache-busting the <img> src. */

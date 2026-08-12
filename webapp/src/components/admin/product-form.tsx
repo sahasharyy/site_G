@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BlueprintCorners } from "@/components/blueprint-corners";
-import type { CategoryDTO, ProductDTO, StockStatus } from "@/lib/types";
+import { LOW_STOCK_THRESHOLD } from "@/lib/pricing";
+import type { CategoryDTO, ProductDTO } from "@/lib/types";
 
 interface SpecRow {
   key: string;
@@ -17,12 +18,6 @@ interface FinishRow {
 }
 
 const SPEC_KEYS = ["material", "color", "size", "mount", "warranty"];
-const STOCK_OPTIONS: { value: StockStatus; label: string }[] = [
-  { value: "IN_STOCK", label: "In stock" },
-  { value: "LOW_STOCK", label: "Low stock" },
-  { value: "OUT_OF_STOCK", label: "Out of stock" },
-  { value: "PREORDER", label: "Pre-order" },
-];
 
 export function ProductForm({ categories, product }: { categories: CategoryDTO[]; product?: ProductDTO }) {
   const router = useRouter();
@@ -42,8 +37,8 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
   const [popularity, setPopularity] = useState(String(product?.popularity ?? 50));
   const [badge, setBadge] = useState(product?.badge ?? "");
   const [unit, setUnit] = useState(product?.unit ?? "");
-  const [stockStatus, setStockStatus] = useState<StockStatus>(product?.stockStatus ?? "IN_STOCK");
-  const [lowQty, setLowQty] = useState(product?.lowQty != null ? String(product.lowQty) : "");
+  const [stockQty, setStockQty] = useState(String(product?.stockQty ?? 0));
+  const [preorder, setPreorder] = useState(product?.preorder ?? false);
   const [warrantyEligible, setWarrantyEligible] = useState(product?.warrantyEligible ?? false);
   const [specs, setSpecs] = useState<SpecRow[]>(
     product?.specs.map((s) => ({ key: s.key, valueUa: s.valueUa, valueEn: s.valueEn })) ?? []
@@ -118,8 +113,8 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
       popularity: Number(popularity),
       badge: badge || null,
       unit: unit || null,
-      stockStatus,
-      lowQty: lowQty === "" ? null : Number(lowQty),
+      stockQty: Number(stockQty),
+      preorder,
       warrantyEligible,
       specs,
       finishes,
@@ -283,17 +278,25 @@ export function ProductForm({ categories, product }: { categories: CategoryDTO[]
         </div>
         <div style={gridTwo}>
           <label className="field">
-            <label>Stock status</label>
-            <select className="input" value={stockStatus} onChange={(e) => setStockStatus(e.target.value as StockStatus)}>
-              {STOCK_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
+            <label>Stock quantity (units on hand)</label>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              value={stockQty}
+              onChange={(e) => setStockQty(e.target.value)}
+              disabled={preorder}
+            />
           </label>
-          {stockStatus === "LOW_STOCK" && (
-            <label className="field"><label>Units left</label><input className="input" type="number" min={1} value={lowQty} onChange={(e) => setLowQty(e.target.value)} /></label>
-          )}
+          <label className="radio" style={{ alignSelf: "end", paddingBottom: 8 }}>
+            <input type="checkbox" checked={preorder} onChange={(e) => setPreorder(e.target.checked)} style={{ position: "static", width: "auto", height: "auto", opacity: 1, pointerEvents: "auto", accentColor: "var(--color-accent)" }} />
+            Pre-order (sell without stock)
+          </label>
         </div>
+        <p style={{ margin: 0, fontSize: 12, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>
+          The storefront badge is derived: 0 → out of stock, 1–{LOW_STOCK_THRESHOLD} → “only N left”, above
+          that → in stock. Purchases decrement this count automatically.
+        </p>
         <label className="radio" style={{ marginTop: 4 }}>
           <input type="checkbox" checked={warrantyEligible} onChange={(e) => setWarrantyEligible(e.target.checked)} style={{ position: "static", width: "auto", height: "auto", opacity: 1, pointerEvents: "auto", accentColor: "var(--color-accent)" }} />
           Eligible for lifetime warranty registration

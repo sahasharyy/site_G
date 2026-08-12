@@ -10,13 +10,6 @@ datasource db {
   provider = "sqlite"
 }
 
-enum StockStatus {
-  IN_STOCK
-  LOW_STOCK
-  OUT_OF_STOCK
-  PREORDER
-}
-
 enum ShipMethod {
   NP
   COURIER
@@ -65,8 +58,8 @@ model Product {
   popularity   Int           @default(50)
   badge        String? // "new" | "sale" | null
   unit         String? // "perM" | null
-  stockStatus  StockStatus   @default(IN_STOCK)
-  lowQty       Int?
+  stockQty     Int           @default(25) // authoritative on-hand count; the storefront badge is derived
+  preorder     Boolean       @default(false) // sold before stock arrives; not gated by stockQty
   warrantyEligible Boolean   @default(false)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt

@@ -37,12 +37,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 function ProductJsonLd({ p }: { p: ProductDTO }) {
   const base = siteUrl();
-  const availability =
-    p.stockStatus === "OUT_OF_STOCK"
+  const availability = p.preorder
+    ? "https://schema.org/PreOrder"
+    : p.stockQty <= 0
       ? "https://schema.org/OutOfStock"
-      : p.stockStatus === "PREORDER"
-        ? "https://schema.org/PreOrder"
-        : "https://schema.org/InStock";
+      : "https://schema.org/InStock";
 
   const json = {
     "@context": "https://schema.org",

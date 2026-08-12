@@ -1,11 +1,12 @@
 import { prisma } from "./db";
+import { LOW_STOCK_THRESHOLD } from "./pricing";
 
 export interface DashboardStats {
   orderCount: number;
   revenue: number;
   openOrders: number;
   productCount: number;
-  lowStock: { id: string; name: string; qty: number | null; status: string }[];
+  lowStock: { id: string; name: string; qty: number; status: "LOW_STOCK" | "OUT_OF_STOCK" }[];
   recentOrders: { no: string; createdAt: string; total: number; status: number; name: string }[];
 }
 
@@ -16,9 +17,10 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     prisma.order.count({ where: { status: { lt: 3 } } }),
     prisma.product.count(),
     prisma.product.findMany({
-      where: { stockStatus: { in: ["LOW_STOCK", "OUT_OF_STOCK"] } },
-      orderBy: { stockStatus: "asc" },
-      select: { id: true, nameUa: true, lowQty: true, stockStatus: true },
+      // In-stock alerts exclude pre-order items (they're intentionally at 0).
+      where: { preorder: false, stockQty: { lte: LOW_STOCK_THRESHOLD } },
+      orderBy: { stockQty: "asc" },
+      select: { id: true, nameUa: true, stockQty: true },
     }),
     prisma.order.findMany({
       orderBy: { createdAt: "desc" },
@@ -32,7 +34,12 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     revenue: revenueAgg._sum.total ?? 0,
     openOrders,
     productCount,
-    lowStock: lowStockRows.map((p) => ({ id: p.id, name: p.nameUa, qty: p.lowQty, status: p.stockStatus })),
+    lowStock: lowStockRows.map((p) => ({
+      id: p.id,
+      name: p.nameUa,
+      qty: p.stockQty,
+      status: p.stockQty <= 0 ? "OUT_OF_STOCK" : "LOW_STOCK",
+    })),
     recentOrders: recentRows.map((o) => ({
       no: o.no,
       createdAt: o.createdAt.toISOString(),

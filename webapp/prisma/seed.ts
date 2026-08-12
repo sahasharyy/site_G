@@ -299,13 +299,10 @@ async function main() {
   }
 
   for (const p of PRODUCTS) {
-    const stockStatus = OUT_OF_STOCK.includes(p.id)
-      ? "OUT_OF_STOCK"
-      : PREORDER.includes(p.id)
-        ? "PREORDER"
-        : LOW_STOCK[p.id] != null
-          ? "LOW_STOCK"
-          : "IN_STOCK";
+    // Derive an on-hand quantity that reproduces the prototype's stock states:
+    // out-of-stock → 0, low-stock → its small count, pre-order → 0 + flag, else healthy.
+    const preorder = PREORDER.includes(p.id);
+    const stockQty = OUT_OF_STOCK.includes(p.id) || preorder ? 0 : (LOW_STOCK[p.id] ?? 25);
 
     await prisma.product.upsert({
       where: { id: p.id },
@@ -325,8 +322,8 @@ async function main() {
         popularity: p.pop,
         badge: p.badge,
         unit: p.unit ?? null,
-        stockStatus,
-        lowQty: LOW_STOCK[p.id] ?? null,
+        stockQty,
+        preorder,
         warrantyEligible: WARRANTY_IDS.includes(p.id),
         specs: {
           create: p.specs.map((s, idx) => ({ key: s.k, valueUa: s.v.ua, valueEn: s.v.en, order: idx })),

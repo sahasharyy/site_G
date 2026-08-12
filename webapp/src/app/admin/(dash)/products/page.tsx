@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { getAllProducts, getAllCategories } from "@/lib/catalog";
 import { money } from "@/lib/money";
-import { effPrice } from "@/lib/pricing";
+import { effPrice, LOW_STOCK_THRESHOLD } from "@/lib/pricing";
 import { BlueprintCorners } from "@/components/blueprint-corners";
+import type { ProductDTO } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const STOCK_LABELS: Record<string, { label: string; color: string }> = {
-  IN_STOCK: { label: "In stock", color: "var(--color-accent)" },
-  LOW_STOCK: { label: "Low stock", color: "#c07a2b" },
-  OUT_OF_STOCK: { label: "Out of stock", color: "#c0392b" },
-  PREORDER: { label: "Pre-order", color: "#c07a2b" },
-};
+function stockCell(p: ProductDTO): { label: string; color: string } {
+  if (p.preorder) return { label: "Pre-order", color: "#c07a2b" };
+  if (p.stockQty <= 0) return { label: "Out of stock", color: "#c0392b" };
+  if (p.stockQty <= LOW_STOCK_THRESHOLD) return { label: `Low stock (${p.stockQty})`, color: "#c07a2b" };
+  return { label: `In stock (${p.stockQty})`, color: "var(--color-accent)" };
+}
 
 export default async function AdminProductsPage() {
   const [products, categories] = await Promise.all([getAllProducts(), getAllCategories()]);
@@ -41,7 +42,7 @@ export default async function AdminProductsPage() {
           </thead>
           <tbody>
             {products.map((p) => {
-              const stock = STOCK_LABELS[p.stockStatus] ?? STOCK_LABELS.IN_STOCK;
+              const stock = stockCell(p);
               return (
                 <tr key={p.id}>
                   <td>
@@ -62,10 +63,7 @@ export default async function AdminProductsPage() {
                     )}
                     {p.unit === "perM" ? " /m" : ""}
                   </td>
-                  <td style={{ color: stock.color }}>
-                    {stock.label}
-                    {p.stockStatus === "LOW_STOCK" && p.lowQty != null ? ` (${p.lowQty})` : ""}
-                  </td>
+                  <td style={{ color: stock.color }}>{stock.label}</td>
                   <td style={{ textAlign: "right" }}>
                     <Link href={`/admin/products/${p.id}`} style={{ fontSize: 13 }}>Edit</Link>
                   </td>

@@ -1,5 +1,3 @@
-import type { StockStatus } from "./types";
-
 export interface ProductInputSpec {
   key: string;
   valueUa: string;
@@ -26,14 +24,12 @@ export interface ProductInput {
   popularity: number;
   badge: string | null;
   unit: string | null;
-  stockStatus: StockStatus;
-  lowQty: number | null;
+  stockQty: number;
+  preorder: boolean;
   warrantyEligible: boolean;
   specs: ProductInputSpec[];
   finishes: ProductInputFinish[];
 }
-
-const STOCK_STATUSES: StockStatus[] = ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK", "PREORDER"];
 
 export class ValidationError extends Error {}
 
@@ -70,16 +66,8 @@ export function parseProductInput(body: unknown, existingId?: string): ProductIn
     saleRate = r;
   }
 
-  const stockStatus = STOCK_STATUSES.includes(b.stockStatus as StockStatus)
-    ? (b.stockStatus as StockStatus)
-    : "IN_STOCK";
-
-  let lowQty: number | null = null;
-  if (stockStatus === "LOW_STOCK") {
-    lowQty = Math.max(1, Math.round(b.lowQty == null ? 1 : num(b.lowQty, "lowQty")));
-  } else if (b.lowQty != null && b.lowQty !== "") {
-    lowQty = Math.max(0, Math.round(num(b.lowQty, "lowQty")));
-  }
+  const preorder = Boolean(b.preorder);
+  const stockQty = Math.max(0, Math.round(b.stockQty == null || b.stockQty === "" ? 0 : num(b.stockQty, "stockQty")));
 
   const badgeRaw = typeof b.badge === "string" ? b.badge.trim() : "";
   const badge = badgeRaw === "new" || badgeRaw === "sale" ? badgeRaw : null;
@@ -126,8 +114,8 @@ export function parseProductInput(body: unknown, existingId?: string): ProductIn
     popularity,
     badge,
     unit,
-    stockStatus,
-    lowQty,
+    stockQty,
+    preorder,
     warrantyEligible: Boolean(b.warrantyEligible),
     specs,
     finishes,

@@ -27,16 +27,19 @@ export interface StockInfo {
   color: string;
 }
 
-export function stockInfo(p: Pick<ProductDTO, "stockStatus" | "lowQty">, lang: Lang): StockInfo {
+/** Below this on-hand count a product shows the amber "Only N left" badge. */
+export const LOW_STOCK_THRESHOLD = 5;
+
+export function stockInfo(p: Pick<ProductDTO, "stockQty" | "preorder">, lang: Lang): StockInfo {
   const t = TR[lang];
-  if (p.stockStatus === "OUT_OF_STOCK") {
-    return { in: false, preorder: false, label: t.outOfStockW, color: "color-mix(in srgb,var(--color-text) 45%,transparent)" };
-  }
-  if (p.stockStatus === "PREORDER") {
+  if (p.preorder) {
     return { in: true, preorder: true, label: t.preorderShips, color: "#c07a2b" };
   }
-  if (p.stockStatus === "LOW_STOCK" && p.lowQty != null) {
-    return { in: true, preorder: false, label: t.onlyLeft(p.lowQty), color: "#c07a2b" };
+  if (p.stockQty <= 0) {
+    return { in: false, preorder: false, label: t.outOfStockW, color: "color-mix(in srgb,var(--color-text) 45%,transparent)" };
+  }
+  if (p.stockQty <= LOW_STOCK_THRESHOLD) {
+    return { in: true, preorder: false, label: t.onlyLeft(p.stockQty), color: "#c07a2b" };
   }
   return { in: true, preorder: false, label: t.inStock, color: "var(--color-accent)" };
 }

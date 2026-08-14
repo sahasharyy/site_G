@@ -1,5 +1,12 @@
 // Geberit Store — data model
-// Get a free hosted Postgres database in seconds: `npx create-db`
+//
+// PostgreSQL only. SQLite is not a supported target (see CLAUDE.md, "Жорсткі
+// заборони"): the catalogue is 4 000 positions and every query that backs the
+// storefront is expected to run in the database, not in the browser.
+//
+// The connection string is supplied by DATABASE_URL and wired through
+// `prisma.config.ts`; the application connects via the `@prisma/adapter-pg`
+// driver adapter, which Prisma 7 requires.
 
 generator client {
   provider = "prisma-client"
@@ -7,7 +14,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 enum ShipMethod {

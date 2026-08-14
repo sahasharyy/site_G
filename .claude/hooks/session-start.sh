@@ -19,6 +19,16 @@ fi
 # Install deps (postinstall runs `prisma generate`). npm install is cache-friendly.
 npm install
 
-# Create the SQLite schema and load seed data (both idempotent).
+# PostgreSQL is required — the app has no embedded database. Start the cluster
+# that ships with the image and make sure the role/database from .env exist.
+if command -v pg_ctlcluster >/dev/null 2>&1; then
+  sudo -n pg_ctlcluster 16 main start 2>/dev/null || true
+  sudo -n -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='geberit'" 2>/dev/null | grep -q 1 \
+    || sudo -n -u postgres psql -c "CREATE ROLE geberit LOGIN PASSWORD 'geberit' CREATEDB;" >/dev/null
+  sudo -n -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='geberit'" 2>/dev/null | grep -q 1 \
+    || sudo -n -u postgres psql -c "CREATE DATABASE geberit OWNER geberit;" >/dev/null
+fi
+
+# Apply the schema and load seed data (both idempotent).
 npx prisma migrate deploy
 npx prisma db seed

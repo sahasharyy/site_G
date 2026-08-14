@@ -2,9 +2,7 @@ node_modules
 .next
 npm-debug.log*
 
-# Local state — the image builds its own seeded database
-dev.db
-dev.db-journal
+# Local state — never bake secrets into an image
 .env
 .env.local
 

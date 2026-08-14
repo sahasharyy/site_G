@@ -269,8 +269,7 @@ async function main() {
       translations.find((t) => t.locale === locale && t.field === "name")?.value ?? p.nameUk;
     assert.equal(nameFor("uk"), p.nameUk);
     assert.ok(nameFor("en").includes("Sigma20 flush plate"));
-    // No Polish/absent locale in the table — resolution must still yield text.
-    assert.equal(nameFor("ru" as "ru"), translations.find((t) => t.locale === "ru")!.value);
+    assert.equal(nameFor("ru"), translations.find((t) => t.locale === "ru")!.value);
   });
   const categoryTranslations = await prisma.translation.findMany({
     where: { entityType: "CATEGORY", entityId: leaf.id },

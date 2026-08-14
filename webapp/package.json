@@ -9,7 +9,8 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:setup": "prisma migrate deploy && prisma db seed",
-    "verify:schema": "tsx scripts/verify-schema.ts"
+    "verify:schema": "tsx scripts/verify-schema.ts",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",

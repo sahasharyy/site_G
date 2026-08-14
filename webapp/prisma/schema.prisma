@@ -179,10 +179,14 @@ model Product {
   categoryId String?
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  /// MANUAL. Set in the admin panel and never written by an import — an editor
-  /// who unpublishes a position must stay unpublished across the next feed
-  /// (contract §2). Default false: a freshly imported position is not exposed
-  /// until someone has looked at it.
+  /// MANUAL. Set in the admin panel; an editor who unpublishes a position must
+  /// stay unpublished across the next feed (contract §2). Default false: a
+  /// freshly imported position is not exposed until someone has looked at it.
+  ///
+  /// One asymmetry, and it is deliberate. The import may **clear** this flag,
+  /// and only in one circumstance: when an article vanishes from the feed it is
+  /// taken off the storefront, as the contract requires. Nothing in the import
+  /// path can ever set it to true.
   isPublished Boolean @default(false)
 
   /// True when the article was absent from the most recent `products` feed. The
@@ -318,6 +322,8 @@ model Media {
 model Translation {
   id         String     @id @default(cuid())
   entityType EntityType
+  /// The entity's surrogate `id` — never its article. Articles belong to the
+  /// manufacturer; this key has to stay ours.
   entityId   String
   locale     Locale
   field      String

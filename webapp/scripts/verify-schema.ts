@@ -93,7 +93,7 @@ async function main() {
   });
 
   // ── The position under test ────────────────────────────────────────────────
-  await prisma.product.create({
+  const subject = await prisma.product.create({
     data: {
       article: ARTICLE,
       articleNormalized: normalizeArticle(ARTICLE),
@@ -149,8 +149,8 @@ async function main() {
   // canonical value on Product and the fallback for missing locales (§8).
   await prisma.translation.createMany({
     data: [
-      { entityType: "PRODUCT", entityId: ARTICLE, locale: "en", field: "name", value: `${TEST_ARTICLE_PREFIX} Sigma20 flush plate, white/chrome` },
-      { entityType: "PRODUCT", entityId: ARTICLE, locale: "ru", field: "name", value: `${TEST_ARTICLE_PREFIX} Sigma20 клавиша смыва, белый/хром` },
+      { entityType: "PRODUCT", entityId: subject.id, locale: "en", field: "name", value: `${TEST_ARTICLE_PREFIX} Sigma20 flush plate, white/chrome` },
+      { entityType: "PRODUCT", entityId: subject.id, locale: "ru", field: "name", value: `${TEST_ARTICLE_PREFIX} Sigma20 клавиша смыва, белый/хром` },
       { entityType: "CATEGORY", entityId: leaf.id, locale: "en", field: "name", value: `${TEST_ARTICLE_PREFIX} For WC` },
     ],
   });
@@ -257,7 +257,7 @@ async function main() {
 
   console.log("\nTranslation");
   const translations = await prisma.translation.findMany({
-    where: { entityType: "PRODUCT", entityId: ARTICLE },
+    where: { entityType: "PRODUCT", entityId: subject.id },
   });
   check("en and ru names stored; uk is absent by design", () => {
     assert.equal(translations.length, 2);

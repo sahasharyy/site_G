@@ -247,6 +247,18 @@ describe("Level 3 — volume anomalies", () => {
     assert.equal(r.anomalies.positionCountDelta, -1 / 25);
   });
 
+  test("lifecycle is compared case-insensitively against a database baseline", () => {
+    // A baseline read from the database carries the Prisma enum, "ACTIVE"; the
+    // feed spells it "active". Comparing them raw made every import — including
+    // an identical one — look like a catalogue-wide lifecycle change.
+    const dbCased = baselineFromValidFeed();
+    dbCased.positions = dbCased.positions.map((p) => ({ ...p, lifecycle: p.lifecycle.toUpperCase() }));
+    const r = validateImport("products", fixture("products_valid.csv"), { baseline: dbCased });
+    assert.equal(r.anomalies?.lifecycleChangedRatio, 0);
+    assert.ok(!r.anomalies!.triggered.includes("lifecycle_changed"));
+    assert.equal(r.verdict, "accepted");
+  });
+
   test("no baseline means no Level 3 — the first import has nothing to compare against", () => {
     const r = validateImport("products", fixture("products_valid.csv"));
     assert.equal(r.anomalies, undefined);
@@ -310,6 +322,42 @@ describe("price overrides (§8a.3)", () => {
     assert.ok(has(r, "price_overrides_blocked"));
     assert.equal(r.rows.length, 0);
     assert.equal(r.preview!.filter((p) => p.exceedsThreshold).length, 3);
+  });
+
+  test("one bad row does not swallow the mandatory preview", () => {
+    // A hand-written override file is a handful of rows long, so one rejected
+    // row out of four is 25 % and would trip the 5 % ceiling meant for
+    // machine-generated exports. §8a.3 makes these faults row-level and the
+    // preview unconditional.
+    const text = fixture("price_overrides_valid.csv").toString("utf8").replace("2026-09-30", "2020-01-01");
+    const r = validateImport("price_overrides", text, {
+      knownArticles: knownArticles(),
+      currentPrices: new Map([
+        ["115.770.SI.5", { priceEur: 142.0, nameUk: "Sigma20" }],
+        ["111.300.00.5", { priceEur: 289.5, nameUk: "Duofix" }],
+        ["115.883.SN.1", { priceEur: 168.4, nameUk: "Sigma30" }],
+        ["500.800.01.2", { priceEur: 318.9, nameUk: "iCon" }],
+      ]),
+      today: new Date("2026-08-14"),
+    });
+    assert.ok(has(r, "valid_until_in_the_past"));
+    assert.ok(!has(r, "too_many_rejected_rows"));
+    assert.equal(r.verdict, "needs_confirmation");
+    assert.equal(r.rowsRejected, 1);
+    assert.equal(r.preview?.length, 3, "the surviving rows must still be previewed");
+  });
+
+  test("a line with no current price is journalled, not waved through", () => {
+    // The guard failing silently is the failure it exists to prevent: a slipped
+    // decimal sails past whenever the current price is unknown.
+    const r = validateImport("price_overrides", fixture("price_overrides_decimal_slip.csv"), {
+      knownArticles: knownArticles(),
+      today: new Date("2026-08-14"),
+    });
+    assert.equal(r.preview?.length, 4);
+    assert.ok(r.preview!.every((p) => p.unverifiable));
+    assert.equal(r.issues.filter((i) => i.code === "price_change_unverifiable").length, 4);
+    assert.notEqual(r.issues.length, 0, "an unmeasurable price change must never report clean");
   });
 
   test("valid_until in the past is refused", () => {

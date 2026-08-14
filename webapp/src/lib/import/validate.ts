@@ -401,7 +401,12 @@ function detectAnomalies(rows: ParsedRow[], baseline: CatalogueBaseline): Anomal
     const nowInStock = (Number.isFinite(kyiv) ? kyiv : 0) + (Number.isFinite(transit) ? transit : 0) > 0;
     if (prev.inStock && !nowInStock) lostAvailability++;
 
-    if (prev.lifecycle !== (r.values.lifecycle ?? "").trim()) lifecycleChanged++;
+    // Compared case-insensitively: the feed spells lifecycle in lower case
+    // ("active"), a baseline read from the database carries the Prisma enum
+    // ("ACTIVE"). Comparing them raw makes every import look like a
+    // catalogue-wide lifecycle change.
+    if (prev.lifecycle.trim().toLowerCase() !== (r.values.lifecycle ?? "").trim().toLowerCase())
+      lifecycleChanged++;
   }
 
   const disappeared = base.filter((p) => !seen.has(p.article)).length;
@@ -444,6 +449,7 @@ function buildPreview(rows: ParsedRow[], ctx: ValidationContext): PriceOverrideP
       newPriceEur: newPrice,
       deltaRatio,
       exceedsThreshold: deltaRatio !== null && Math.abs(deltaRatio) > PRICE_OVERRIDE_THRESHOLDS.line,
+      unverifiable: deltaRatio === null,
     };
   });
 }
@@ -619,8 +625,14 @@ export function validateImport(
     return { kind, verdict: "rejected", issues, rowsTotal: rawRows.length, rowsAccepted: 0, rowsRejected: rawRows.length, rows: [] };
   }
 
+  // The 5 % ceiling guards machine-generated exports, where a burst of bad rows
+  // means the export itself is broken. `price_overrides` is written by hand and
+  // is a handful of rows long, so one rejected row out of four is 25 % and would
+  // trip it every time — and the contract makes that file's faults row-level and
+  // its preview unconditional (§8a.3). Its own guard is the 25 %-over-threshold
+  // rule below.
   const rejectedRatio = rawRows.length === 0 ? 0 : rejected / rawRows.length;
-  if (rejectedRatio > MAX_REJECTED_ROW_RATIO) {
+  if (kind !== "price_overrides" && rejectedRatio > MAX_REJECTED_ROW_RATIO) {
     issues.push({
       level: 2,
       code: "too_many_rejected_rows",
@@ -676,6 +688,19 @@ export function validateImport(
         article: line.article,
         code: "price_change_over_threshold",
         message: `Price changes by ${(line.deltaRatio! * 100).toFixed(1)} % — over ${PRICE_OVERRIDE_THRESHOLDS.line * 100} %, needs a second confirmation`,
+      });
+    }
+
+    // A line with no current price to compare against is reported, never
+    // waved through: an unmeasurable change is the one a slipped decimal hides
+    // behind. The guard failing silently would defeat its own purpose.
+    for (const line of result.preview.filter((p) => p.unverifiable)) {
+      issues.push({
+        level: 2,
+        row: line.row,
+        article: line.article,
+        code: "price_change_unverifiable",
+        message: `No current price known for "${line.article}" — the ${PRICE_OVERRIDE_THRESHOLDS.line * 100} % guard could not be applied to this line`,
       });
     }
 

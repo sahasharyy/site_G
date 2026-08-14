@@ -222,7 +222,7 @@ CREATE TABLE "ImportLog" (
 
 -- CreateTable
 CREATE TABLE "AdminUser" (
-    "id" TEXT NOT NULL,
+    "id" SERIAL NOT NULL,
     "username" TEXT NOT NULL,
     "passwordHash" TEXT NOT NULL,
     "role" "AdminRole" NOT NULL DEFAULT 'EDITOR',

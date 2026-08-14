@@ -6,8 +6,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geberit}
       POSTGRES_DB: ${POSTGRES_DB:-geberit}
     ports:
-      # Exposed so `npm run dev` on the host can use the same database.
-      - "5432:5432"
+      # Bound to loopback only: this publishes a database whose development
+      # credentials are in this file, and 0.0.0.0 would offer it to the network.
+      # `npm run dev` on the host still reaches it on 127.0.0.1:5432.
+      # For anything beyond local development, set POSTGRES_PASSWORD.
+      - "127.0.0.1:5432:5432"
     volumes:
       - geberit-db:/var/lib/postgresql/data
     restart: unless-stopped
@@ -25,7 +28,13 @@ services:
       context: .
       target: migrator
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://geberit:geberit@db:5432/geberit?schema=public}
+      # Composed from the same variables as the `db` service and pointed at
+      # its service name. Deliberately NOT ${DATABASE_URL:-...}: README tells
+      # you to create .env from .env.example, Compose reads that file, and its
+      # DATABASE_URL is a host URL on 127.0.0.1 — which inside a container is
+      # the container itself. Interpolating it here breaks `docker compose up`
+      # for anyone who followed the quick start.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:-geberit}@db:5432/${POSTGRES_DB:-geberit}?schema=public
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-geberit-admin}
     depends_on:
@@ -44,7 +53,13 @@ services:
       # Signs the admin session cookie. Generate with:
       #   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
       ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?set ADMIN_SESSION_SECRET}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://geberit:geberit@db:5432/geberit?schema=public}
+      # Composed from the same variables as the `db` service and pointed at
+      # its service name. Deliberately NOT ${DATABASE_URL:-...}: README tells
+      # you to create .env from .env.example, Compose reads that file, and its
+      # DATABASE_URL is a host URL on 127.0.0.1 — which inside a container is
+      # the container itself. Interpolating it here breaks `docker compose up`
+      # for anyone who followed the quick start.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:-geberit}@db:5432/${POSTGRES_DB:-geberit}?schema=public
     depends_on:
       db:
         condition: service_healthy

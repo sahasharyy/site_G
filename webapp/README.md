@@ -25,8 +25,19 @@ cp .env.example .env
 npm install
 docker compose up -d db     # or point DATABASE_URL at your own PostgreSQL
 npx prisma migrate deploy   # apply the schema
-npx prisma db seed          # load the 16 Geberit products, bundles, stores, promos, reviews
+npx prisma db seed          # EUR rate placeholder + the first admin account
 npm run dev                 # http://localhost:3000
+```
+
+The seed carries **no catalogue**. Positions arrive through the import gateway
+from the accounting system's `products` export — inventing sample articles would
+put strings in the database that no manufacturer ever printed. Set
+`ADMIN_USERNAME` and `ADMIN_PASSWORD` before seeding or no admin is created;
+there is no default password in the code.
+
+```bash
+npm test                    # import gateway: parsing and validation
+npm run verify:schema       # schema round-trip against the data contract
 ```
 
 `npm run build && npm run start` runs the production server.

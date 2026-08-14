@@ -82,10 +82,19 @@ export interface PriceOverridePreviewLine {
   nameUk: string | null;
   currentPriceEur: number | null;
   newPriceEur: number;
-  /** Signed fraction, e.g. `-0.0986` for a 9.86 % reduction. */
+  /** Signed fraction, e.g. `-0.0986` for a 9.86 % reduction. Null when the
+   *  current price is unknown and the change therefore cannot be measured. */
   deltaRatio: number | null;
   /** True when |deltaRatio| exceeds 30 % and the line needs re-confirmation. */
   exceedsThreshold: boolean;
+  /**
+   * True when there is no current price to compare against, so the 30 % guard
+   * could not run on this line. Such a line is never silently waved through —
+   * it is journalled and shown in the preview as unchecked. Without this, a
+   * slipped decimal point sails past the guard whenever the caller forgot to
+   * supply current prices, which is the exact failure the guard exists to stop.
+   */
+  unverifiable: boolean;
 }
 
 /** One catalogue position as it stands *before* this import. */

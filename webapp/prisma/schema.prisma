@@ -519,8 +519,11 @@ model ImportLog {
   @@index([status])
 }
 
+/// Left exactly as it was before the contract rewrite. AdminUser is not part of
+/// the data contract and was not in A2's scope; changing its key type broke
+/// session validation in admin-auth.ts, which types `uid` as a number.
 model AdminUser {
-  id           String    @id @default(cuid())
+  id           Int       @id @default(autoincrement())
   username     String    @unique
   passwordHash String
   role         AdminRole @default(EDITOR)

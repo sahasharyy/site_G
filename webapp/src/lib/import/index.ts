@@ -12,6 +12,8 @@ export { validateImport } from "./validate";
 export { parseCsv, decodeUtf8 } from "./csv";
 export { applyImport, logRejectedImport, ImportApplyError } from "./apply";
 export type { ApplyOptions, ApplyOutcome } from "./apply";
+export { applyPriceOverrides, clearPriceOverride, listActiveOverrides } from "./price-overrides";
+export type { ApplyPriceOverridesOptions } from "./price-overrides";
 export { createSnapshot, restoreSnapshot, NO_SEARCH_INDEX } from "./snapshot";
 export type { SearchIndexSnapshotter, SnapshotState, Db } from "./snapshot";
 export { normalizeArticle, buildProductSlug, buildCategorySlug, disambiguate } from "./identity";

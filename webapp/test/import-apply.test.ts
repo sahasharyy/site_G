@@ -17,7 +17,16 @@ import { execFileSync } from "node:child_process";
 
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { validateImport, applyImport, restoreSnapshot, ImportApplyError } from "../src/lib/import";
+import {
+  validateImport,
+  applyImport,
+  applyPriceOverrides,
+  listActiveOverrides,
+  restoreSnapshot,
+  ImportApplyError,
+} from "../src/lib/import";
+import { resolvePrice } from "../src/lib/pricing";
+import { getEurRate, setEurRate, SettingMissingError } from "../src/lib/settings";
 import type { CatalogueBaseline } from "../src/lib/import";
 
 const FIXTURES = join(import.meta.dirname, "fixtures");
@@ -417,5 +426,178 @@ describe("subordinate files", () => {
 
     const others = await prisma.attribute.count();
     assert.equal(others, before - 4 + 1, "articles the file never mentioned keep their attributes");
+  });
+});
+
+describe("price overrides", () => {
+  const CURRENT = new Map([
+    ["115.770.SI.5", { priceEur: 142.0, nameUk: "Sigma20" }],
+    ["111.300.00.5", { priceEur: 289.5, nameUk: "Duofix" }],
+    ["115.883.SN.1", { priceEur: 168.4, nameUk: "Sigma30" }],
+    ["500.800.01.2", { priceEur: 318.9, nameUk: "iCon" }],
+  ]);
+
+  async function validateOverrides(file: string) {
+    return validateImport("price_overrides", fixture(file), {
+      knownArticles: (await prisma.product.findMany({ select: { article: true } })).map((p) => p.article),
+      currentPrices: CURRENT,
+      today: new Date("2026-08-14"),
+    });
+  }
+
+  test("a slipped decimal point is not applied without confirmation", async () => {
+    await importFeed("products_valid.csv");
+    const result = await validateOverrides("price_overrides_one_slip.csv");
+
+    // 14.20 in place of 142.00 is a 90 % fall — flagged, and one flagged line
+    // in four is not over the 25 % blocking threshold, so the file stops for a
+    // human rather than being refused outright.
+    assert.equal(result.verdict, "needs_confirmation");
+    const slipped = result.preview!.find((p) => p.article === "115.770.SI.5")!;
+    assert.equal(slipped.exceedsThreshold, true);
+    assert.equal(slipped.deltaRatio!.toFixed(4), "-0.9000", "14.20 for 142.00 is a 90 % fall");
+
+    await assert.rejects(
+      () => applyPriceOverrides(prisma, result, { fileName: "slip.csv", confirmedBy: "manager" }),
+      (e: Error) => e instanceof ImportApplyError && /115\.770\.SI\.5/.test(e.message),
+      "the flagged line must be named in the refusal, not refused anonymously"
+    );
+    assert.equal(await prisma.priceOverride.count(), 0, "nothing may be written by a refused apply");
+  });
+
+  test("confirming some lines does not let the flagged one through", async () => {
+    await importFeed("products_valid.csv");
+    const result = await validateOverrides("price_overrides_one_slip.csv");
+    await assert.rejects(
+      () =>
+        applyPriceOverrides(prisma, result, {
+          fileName: "slip.csv",
+          confirmedBy: "manager",
+          confirmedArticles: ["111.300.00.5", "500.800.01.2"],
+        }),
+      ImportApplyError
+    );
+    assert.equal(await prisma.priceOverride.count(), 0);
+  });
+
+  test("naming the flagged article applies the file", async () => {
+    await importFeed("products_valid.csv");
+    const result = await validateOverrides("price_overrides_one_slip.csv");
+    const out = await applyPriceOverrides(prisma, result, {
+      fileName: "slip.csv",
+      confirmedBy: "manager",
+      confirmedArticles: ["115.770.SI.5"],
+    });
+    assert.equal(out.created, 4);
+    assert.equal(await prisma.priceOverride.count(), 4);
+    const o = await prisma.priceOverride.findUniqueOrThrow({ where: { article: "115.770.SI.5" } });
+    assert.equal(o.priceEur.toFixed(2), "14.20");
+    assert.equal(o.createdBy, "manager");
+  });
+
+  test("a file where most lines slipped is blocked outright", async () => {
+    await importFeed("products_valid.csv");
+    const result = await validateOverrides("price_overrides_decimal_slip.csv");
+    assert.equal(result.verdict, "rejected", "3 of 4 lines over threshold is a malformed file");
+    await assert.rejects(
+      () =>
+        applyPriceOverrides(prisma, result, {
+          fileName: "slip.csv",
+          confirmedBy: "manager",
+          confirmedArticles: ["115.770.SI.5", "111.300.00.5", "115.883.SN.1"],
+        }),
+      ImportApplyError,
+      "no amount of confirmation may apply a file validation rejected"
+    );
+    assert.equal(await prisma.priceOverride.count(), 0);
+  });
+
+  test("a sound file still cannot be applied unattended", async () => {
+    await importFeed("products_valid.csv");
+    const result = await validateOverrides("price_overrides_valid.csv");
+    await assert.rejects(
+      () => applyPriceOverrides(prisma, result, { fileName: "ok.csv", confirmedBy: "" }),
+      ImportApplyError
+    );
+  });
+
+  test("re-importing an article replaces its override rather than stacking", async () => {
+    await importFeed("products_valid.csv");
+    const first = await validateOverrides("price_overrides_valid.csv");
+    await applyPriceOverrides(prisma, first, { fileName: "a.csv", confirmedBy: "manager" });
+    assert.equal(await prisma.priceOverride.count(), 4);
+
+    const second = await validateOverrides("price_overrides_valid.csv");
+    const out = await applyPriceOverrides(prisma, second, { fileName: "b.csv", confirmedBy: "manager" });
+    assert.equal(out.updated, 4);
+    assert.equal(out.created, 0);
+    assert.equal(await prisma.priceOverride.count(), 4, "one active override per article");
+  });
+
+  test("applying overrides is snapshotted and can be rolled back", async () => {
+    await importFeed("products_valid.csv");
+    const out = await applyPriceOverrides(prisma, await validateOverrides("price_overrides_valid.csv"), {
+      fileName: "ok.csv",
+      confirmedBy: "manager",
+    });
+    assert.equal(await prisma.priceOverride.count(), 4);
+
+    await restoreSnapshot(prisma, out.snapshotId, { restoredBy: "manager" });
+    assert.equal(await prisma.priceOverride.count(), 0, "rollback returns to before the overrides existed");
+  });
+
+  test("the active-override list puts open-ended ones first", async () => {
+    await importFeed("products_valid.csv");
+    await applyPriceOverrides(prisma, await validateOverrides("price_overrides_valid.csv"), {
+      fileName: "ok.csv",
+      confirmedBy: "manager",
+    });
+    const active = await listActiveOverrides(prisma, new Date("2026-08-14"));
+    assert.equal(active.length, 4);
+    assert.equal(active[0].validUntil, null, "open-ended overrides drift silently and must surface first");
+    assert.ok(active[0].product.article);
+  });
+});
+
+describe("the EUR rate", () => {
+  test("changing the rate moves hryvnia prices without touching euro ones", async () => {
+    await importFeed("products_valid.csv");
+    const product = await prisma.product.findUniqueOrThrow({ where: { article: "115.770.SI.5" } });
+
+    await setEurRate(prisma, "45.00", "admin");
+    const at45 = resolvePrice({ priceEur: product.priceEur, globalRate: await getEurRate(prisma) });
+    assert.equal(at45.eur, "142.00");
+    assert.equal(at45.uah, "6390.00");
+
+    await setEurRate(prisma, "47.25", "admin");
+    const at4725 = resolvePrice({ priceEur: product.priceEur, globalRate: await getEurRate(prisma) });
+    assert.equal(at4725.eur, "142.00", "the stored euro price is untouched by a rate change");
+    assert.equal(at4725.uah, "6709.50");
+  });
+
+  test("an override's own rate wins over the global one, end to end", async () => {
+    await importFeed("products_valid.csv");
+    await setEurRate(prisma, "45.00", "admin");
+    await prisma.priceOverride.create({
+      data: { article: "115.883.SN.1", priceEur: "175.00", rateOverride: "44.50", createdBy: "manager" },
+    });
+
+    const p = await prisma.product.findUniqueOrThrow({
+      where: { article: "115.883.SN.1" },
+      include: { priceOverride: true },
+    });
+    const price = resolvePrice({
+      priceEur: p.priceEur,
+      override: p.priceOverride,
+      globalRate: await getEurRate(prisma),
+    });
+    assert.equal(price.eur, "175.00");
+    assert.equal(price.uah, "7787.50");
+    assert.equal(price.rateSource, "override");
+  });
+
+  test("an unset rate refuses to guess", async () => {
+    await prisma.setting.deleteMany({ where: { key: "eur_rate" } });
+    await assert.rejects(() => getEurRate(prisma), SettingMissingError);
   });
 });

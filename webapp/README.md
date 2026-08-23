@@ -36,9 +36,27 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # import gateway: parsing and validation
+npm test                    # import gateway, pricing — 71 tests
 npm run verify:schema       # schema round-trip against the data contract
 ```
+
+## Prices
+
+Prices are stored in **EUR with 20 % VAT already included** and converted to
+hryvnia at render time from the `eur_rate` setting — never stored in hryvnia,
+because the rate is updated by hand every few quarters and a stored figure
+would go quietly stale. The chain is: catalogue `priceEur` → an active
+`PriceOverride` if the position has one → that override's `rateOverride` or
+the global rate → hryvnia. VAT is never added on top; `resolvePrice` will only
+tell you how much of a price already *is* VAT.
+
+Overrides outrank the catalogue price and a full `products` import does not
+clear them. They expire at read time, so a lapsed override stops applying the
+moment the day turns, stays visible in the admin panel, and needs no sweep.
+
+The price shown is **indicative**: the binding price is the one on the invoice
+the manager raises.
+
 
 `npm run build && npm run start` runs the production server.
 

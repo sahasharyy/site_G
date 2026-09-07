@@ -9,6 +9,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Dependencies first so this layer caches across source changes.
 # (package.json's postinstall runs `prisma generate`.)
+#
+# Note: `npm ci` here must install devDependencies — the Prisma CLI lives there,
+# and both `prisma generate` below and the migrator stage need it. Do not add
+# --omit=dev; NODE_ENV is deliberately left unset until after this line.
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 COPY prisma.config.ts ./

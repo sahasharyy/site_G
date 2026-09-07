@@ -166,11 +166,21 @@ scripts/verify-schema.ts  schema round-trip against the data contract
 test/                     import gateway, pricing, search index; fixtures in test/fixtures/
 ```
 
-### Known advisories
+### Dependencies
 
-`npm audit` reports 9 high-severity transitive advisories with **no non-breaking
-fix available** — `npm audit fix` changes nothing, and the remedies require major
-upgrades of `next` and `prisma`, which the stack pins. They sit in build tooling
-(`postcss`, `nanoid`, `fast-uri`, `deepmerge-ts`), in a database driver this
-project does not use (`mysql2`), and in `sharp`, which nothing currently calls.
-Worth revisiting when the stack is next moved deliberately.
+`npm audit` reports **zero vulnerabilities**, with or without `--omit=dev`.
+
+Getting there took two steps rather than `npm audit fix`, whose only suggestion
+was to *downgrade* Prisma to 6.x — which would undo the schema and the driver
+adapter, a regression rather than a fix. Instead:
+
+- `next` and `prisma` moved to the newest release inside the majors the stack
+  pins (16.3.4 and 7.10.0), which cleared the `postcss`, `nanoid` and `sharp`
+  advisories on its own;
+- the rest were reached only through the Prisma **CLI**, so `overrides` pin
+  patched `deepmerge-ts`, `fast-uri` and `mysql2`.
+
+The Prisma CLI itself is now a devDependency. It generates the client, runs
+migrations and seeds; application code never imports it and the runtime image
+never ships it. The Docker builder installs devDependencies deliberately — see
+the note in the Dockerfile before adding `--omit=dev` to it.

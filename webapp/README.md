@@ -41,7 +41,7 @@ there is no default password in the code.
 npm test                    # 136 tests — import gateway, pricing, search, URL state
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
-npm run test:e2e            # catalogue over HTTP — needs the app already running
+npm run test:e2e            # catalogue over HTTP + a real browser with JS off
 ```
 
 `npm test` needs a running PostgreSQL **and** Meilisearch: the import, pricing and
@@ -92,6 +92,20 @@ and a crawler can follow the catalogue without running JavaScript.
 Sorting keeps the page as well as the filters — re-sorting changes the view, not
 the result set. Changing a facet returns to page one, because the result set has
 changed and page four of the old one means nothing.
+
+Categories are their own pages: `/category/<slug>`, with the category in the
+path and everything else in the query string, so a category has one address. A
+parent lists everything beneath it, not only what is filed exactly at it — a
+parent that listed nothing would be a dead end in the menu.
+
+**The catalogue ships no JavaScript of its own.** Every control is a link, so
+`/catalog` loads exactly the shared framework chunks the home page does and not
+one byte more; a page with a client component (`/admin/login`) pulls an extra
+chunk, which is how the test tells the difference. `npm run test:e2e` drives a
+real Chromium with `javaScriptEnabled: false` and uses the catalogue as a person
+would — clicking a facet, changing the sort, turning a page, searching from the
+home form. Set `PLAYWRIGHT_CHROMIUM_PATH` if your environment already provides a
+Chromium rather than letting Playwright download one.
 
 ## Prices
 

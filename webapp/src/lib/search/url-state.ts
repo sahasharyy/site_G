@@ -207,8 +207,18 @@ export function activeFacetCount(state: CatalogState): number {
   );
 }
 
-/** Translate the URL state into a search-index query. */
-export function toSearchQuery(state: CatalogState, perPage = 24): SearchQuery {
+/**
+ * Translate the URL state into a search-index query.
+ *
+ * `overrides` exists for category pages, where the category lives in the path
+ * rather than the query string: the page supplies it here, and the links it
+ * builds never carry a `cat=` parameter. One category, one URL.
+ */
+export function toSearchQuery(
+  state: CatalogState,
+  perPage = 24,
+  overrides: Partial<SearchQuery> = {}
+): SearchQuery {
   return {
     q: state.q || undefined,
     categoryPath: state.cat ?? undefined,
@@ -227,5 +237,6 @@ export function toSearchQuery(state: CatalogState, perPage = 24): SearchQuery {
     sort: state.sort,
     page: state.page,
     perPage,
+    ...overrides,
   };
 }

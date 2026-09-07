@@ -125,6 +125,29 @@ describe("paging keeps the state", () => {
   });
 });
 
+describe("the catalogue ships no JavaScript of its own", () => {
+  /** Script URLs the page asks the browser to load. */
+  const scripts = (h: string) =>
+    [...h.matchAll(/src="(\/_next\/static\/[^"]+\.js)"/g)].map((m) => m[1]).filter((v, i, a) => a.indexOf(v) === i);
+
+  test("it loads no page chunk beyond the shared framework ones", async () => {
+    // The home page renders no interactive component at all, so whatever it
+    // loads is the framework baseline. The catalogue — facets, sorting,
+    // pagination, the lot — must not add to it, because every one of those
+    // controls is a link.
+    const baseline = scripts(await html("/"));
+    const catalogue = scripts(await html("/catalog"));
+    const extra = catalogue.filter((s) => !baseline.includes(s));
+    assert.deepEqual(extra, [], `the catalogue pulled its own client chunks: ${extra.join(", ")}`);
+  });
+
+  test("a category page is the same", async () => {
+    const baseline = scripts(await html("/"));
+    const category = scripts(await html("/catalog?cat=x"));
+    assert.deepEqual(category.filter((s) => !baseline.includes(s)), []);
+  });
+});
+
 describe("no client-side filtering", () => {
   test("the catalogue ships no filter state to the browser", async () => {
     const h = await html("/catalog");

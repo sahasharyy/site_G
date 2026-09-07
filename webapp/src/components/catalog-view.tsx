@@ -17,6 +17,7 @@ import {
   toggleFacet,
   withPage,
   withSort,
+  CATALOG_PATH,
   type CatalogState,
   type FacetName,
 } from "@/lib/search";
@@ -65,7 +66,7 @@ function Corners() {
   );
 }
 
-export function SortControl({ state }: { state: CatalogState }) {
+export function SortControl({ state, basePath }: { state: CatalogState; basePath: string }) {
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
       <span style={label}>Сортування</span>
@@ -76,7 +77,7 @@ export function SortControl({ state }: { state: CatalogState }) {
             key={s}
             // withSort keeps the filters and the page. That single call is the
             // whole fix for what broke the old site.
-            href={catalogHref(withSort(state, s))}
+            href={catalogHref(withSort(state, s), basePath)}
             rel="nofollow"
             style={{
               fontSize: 13,
@@ -98,9 +99,11 @@ export function SortControl({ state }: { state: CatalogState }) {
 export function FacetSidebar({
   state,
   facets,
+  basePath,
 }: {
   state: CatalogState;
   facets: Record<string, Record<string, number>>;
+  basePath: string;
 }) {
   const active = activeFacetCount(state);
 
@@ -109,7 +112,7 @@ export function FacetSidebar({
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
         <span style={label}>Фільтри</span>
         {active > 0 && (
-          <Link href={catalogHref(clearFacets(state))} style={{ fontSize: 12, color: "var(--color-accent)" }}>
+          <Link href={catalogHref(clearFacets(state), basePath)} style={{ fontSize: 12, color: "var(--color-accent)" }}>
             Скинути ({active})
           </Link>
         )}
@@ -128,7 +131,7 @@ export function FacetSidebar({
               return (
                 <Link
                   key={value}
-                  href={catalogHref(toggleFacet(state, facet, value))}
+                  href={catalogHref(toggleFacet(state, facet, value), basePath)}
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
@@ -188,7 +191,17 @@ export function ProductTile({ doc, rate }: { doc: ProductDocument; rate: number 
   );
 }
 
-export function Pagination({ state, total, perPage }: { state: CatalogState; total: number; perPage: number }) {
+export function Pagination({
+  state,
+  total,
+  perPage,
+  basePath,
+}: {
+  state: CatalogState;
+  total: number;
+  perPage: number;
+  basePath: string;
+}) {
   const pages = Math.max(1, Math.ceil(total / perPage));
   if (pages <= 1) return null;
   const window = Array.from({ length: pages }, (_, i) => i + 1).filter(
@@ -201,7 +214,7 @@ export function Pagination({ state, total, perPage }: { state: CatalogState; tot
         <span key={n} style={{ display: "contents" }}>
           {i > 0 && window[i - 1] !== n - 1 && <span style={{ padding: "5px 4px" }}>…</span>}
           <Link
-            href={catalogHref(withPage(state, n))}
+            href={catalogHref(withPage(state, n), basePath)}
             aria-current={n === state.page ? "page" : undefined}
             style={{
               fontSize: 13,
@@ -224,20 +237,23 @@ export function CatalogResults({
   state,
   outcome,
   rate,
+  basePath = CATALOG_PATH,
 }: {
   state: CatalogState;
   outcome: SearchOutcome;
   rate: number;
+  /** Where the links point. A category page keeps its category in the path. */
+  basePath?: string;
 }) {
   return (
     <div style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
-      <FacetSidebar state={state} facets={outcome.facets} />
+      <FacetSidebar state={state} facets={outcome.facets} basePath={basePath} />
       <div style={{ flex: 1, minWidth: 320 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
           <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>
             Знайдено: {outcome.total}
           </span>
-          <SortControl state={state} />
+          <SortControl state={state} basePath={basePath} />
         </div>
 
         {outcome.fallback !== "none" && (
@@ -262,8 +278,85 @@ export function CatalogResults({
           </div>
         )}
 
-        <Pagination state={state} total={outcome.total} perPage={outcome.perPage} />
+        <Pagination state={state} total={outcome.total} perPage={outcome.perPage} basePath={basePath} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Category navigation.
+ *
+ * Plain links to plain URLs. A crawler walks this to reach every category, and
+ * a customer with JavaScript disabled uses it exactly as anyone else does.
+ */
+export function CategoryNav({
+  tree,
+  activeSlug,
+}: {
+  tree: import("@/lib/catalog-tree").CategoryNode[];
+  activeSlug?: string;
+}) {
+  if (tree.length === 0) return null;
+  return (
+    <nav style={{ display: "flex", flexDirection: "column", gap: 14 }} aria-label="Категорії">
+      <span style={label}>Категорії</span>
+      {tree.map((node) => (
+        <div key={node.id} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <Link
+            href={`/category/${node.slug}`}
+            style={{
+              fontSize: 14,
+              textDecoration: "none",
+              fontWeight: node.slug === activeSlug ? 600 : 500,
+              color: node.slug === activeSlug ? "var(--color-accent)" : "var(--color-text)",
+            }}
+          >
+            {node.nameUk}{" "}
+            <span style={{ color: "color-mix(in srgb,var(--color-text) 40%,transparent)" }}>{node.count}</span>
+          </Link>
+          {node.children.map((child) => (
+            <Link
+              key={child.id}
+              href={`/category/${child.slug}`}
+              style={{
+                fontSize: 13,
+                paddingLeft: 12,
+                textDecoration: "none",
+                color: child.slug === activeSlug ? "var(--color-accent)" : "color-mix(in srgb,var(--color-text) 75%,transparent)",
+                fontWeight: child.slug === activeSlug ? 600 : 400,
+              }}
+            >
+              {child.nameUk}{" "}
+              <span style={{ color: "color-mix(in srgb,var(--color-text) 40%,transparent)" }}>{child.count}</span>
+            </Link>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** Ancestors of the current category, as links. */
+export function Breadcrumb({ trail, current }: { trail: { slug: string; nameUk: string }[]; current: string }) {
+  return (
+    <nav aria-label="Навігація" style={{ fontSize: 12, marginBottom: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <Link href="/catalog" style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)", textDecoration: "none" }}>
+        Каталог
+      </Link>
+      {trail.map((t) => (
+        <span key={t.slug} style={{ display: "contents" }}>
+          <span style={{ color: "color-mix(in srgb,var(--color-text) 35%,transparent)" }}>/</span>
+          <Link
+            href={`/category/${t.slug}`}
+            style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)", textDecoration: "none" }}
+          >
+            {t.nameUk}
+          </Link>
+        </span>
+      ))}
+      <span style={{ color: "color-mix(in srgb,var(--color-text) 35%,transparent)" }}>/</span>
+      <span>{current}</span>
+    </nav>
   );
 }

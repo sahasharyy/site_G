@@ -41,7 +41,15 @@ export type SortOrder = "relevance" | "price_asc" | "price_desc" | "name";
 
 export interface SearchQuery {
   q?: string;
+  /** Exactly this category. */
   categoryPath?: string;
+  /**
+   * This category and everything beneath it.
+   *
+   * A parent category that listed only the positions filed exactly at it would
+   * be a dead end in the menu — most of a tree's products hang off its leaves.
+   */
+  categoryPathPrefix?: string;
   collection?: string;
   color?: string[];
   material?: string[];
@@ -102,6 +110,7 @@ function buildFilter(query: SearchQuery): string[] {
   clauses.push(`isSparePart = ${query.spareParts === true}`);
 
   if (query.categoryPath) clauses.push(`categoryPath = ${quote(query.categoryPath)}`);
+  if (query.categoryPathPrefix) clauses.push(categoryPrefixClause(query.categoryPathPrefix));
   if (query.collection) clauses.push(`collection = ${quote(query.collection)}`);
   anyOf("color", query.color);
   anyOf("material", query.material);
@@ -114,10 +123,22 @@ function buildFilter(query: SearchQuery): string[] {
   return clauses;
 }
 
+/**
+ * A category and its descendants.
+ *
+ * Paths are `Parent/Child/Grandchild`, so the subtree is the category itself
+ * plus anything prefixed with it and a separator. The separator matters:
+ * without it "Труби" would also capture "Труби та фітинги", a different branch.
+ */
+function categoryPrefixClause(path: string): string {
+  return `(categoryPath = ${quote(path)} OR categoryPath STARTS WITH ${quote(path + "/")})`;
+}
+
 /** The clauses that survive when a query returns nothing: category and kind only. */
 function essentialFilter(query: SearchQuery): string[] {
   const clauses = [`isSparePart = ${query.spareParts === true}`];
   if (query.categoryPath) clauses.push(`categoryPath = ${quote(query.categoryPath)}`);
+  if (query.categoryPathPrefix) clauses.push(categoryPrefixClause(query.categoryPathPrefix));
   return clauses;
 }
 

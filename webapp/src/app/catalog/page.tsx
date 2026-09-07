@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
 import { searchClient, parseCatalogState, toSearchQuery, searchProducts } from "@/lib/search";
 import type { RawSearchParams } from "@/lib/search";
-import { CatalogResults } from "@/components/catalog-view";
+import { CatalogResults, CategoryNav } from "@/components/catalog-view";
+import { categoryTree } from "@/lib/catalog-tree";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +27,10 @@ export const metadata: Metadata = {
 export default async function CatalogPage(props: { searchParams: Promise<RawSearchParams> }) {
   const state = parseCatalogState(await props.searchParams);
 
-  const [outcome, rate] = await Promise.all([
+  const [outcome, rate, tree] = await Promise.all([
     searchProducts(searchClient(), toSearchQuery(state, PER_PAGE)),
     getEurRate(prisma),
+    categoryTree(),
   ]);
 
   return (
@@ -45,7 +47,14 @@ export default async function CatalogPage(props: { searchParams: Promise<RawSear
       >
         Ціни орієнтовні і фіксуються в момент виставлення рахунку.
       </p>
-      <CatalogResults state={state} outcome={outcome} rate={Number(rate)} />
+      <div style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ width: 240, flex: "none" }}>
+          <CategoryNav tree={tree} />
+        </div>
+        <div style={{ flex: 1, minWidth: 320 }}>
+          <CatalogResults state={state} outcome={outcome} rate={Number(rate)} />
+        </div>
+      </div>
     </main>
   );
 }

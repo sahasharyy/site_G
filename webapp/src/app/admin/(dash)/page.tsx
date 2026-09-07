@@ -1,99 +1,70 @@
-import Link from "next/link";
-import { getDashboardStats } from "@/lib/admin-stats";
-import { money } from "@/lib/money";
-import { StatTile } from "@/components/admin/stat-tile";
-import { BlueprintCorners } from "@/components/blueprint-corners";
+import { prisma } from "@/lib/db";
+import { getEurRate } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-const STATUS_LABELS = ["Received", "Packing", "Shipped", "Delivered"];
+/**
+ * Minimal dashboard against the new data model.
+ *
+ * The previous one counted orders, revenue and low stock — none of which the
+ * MVP has any more: the site takes requests, not orders, and stock lives per
+ * warehouse. D2 builds the real screens (EUR rate, requests, import with
+ * journal and rollback, active price overrides).
+ */
+export default async function AdminDashboard() {
+  const [total, published, missing, overrides, lastImport] = await Promise.all([
+    prisma.product.count(),
+    prisma.product.count({ where: { isPublished: true } }),
+    prisma.product.count({ where: { missingInFeed: true } }),
+    prisma.priceOverride.count(),
+    prisma.importLog.findFirst({ orderBy: { startedAt: "desc" } }),
+  ]);
 
-export default async function AdminDashboardPage() {
-  const stats = await getDashboardStats();
+  let rate: string;
+  try {
+    rate = (await getEurRate(prisma)).toString();
+  } catch {
+    rate = "не встановлено";
+  }
+
+  const cells: { label: string; value: string }[] = [
+    { label: "Позицій у каталозі", value: String(total) },
+    { label: "Опубліковано", value: String(published) },
+    { label: "Відсутні у вивантаженні", value: String(missing) },
+    { label: "Активних перевизначень ціни", value: String(overrides) },
+    { label: "Курс EUR", value: rate },
+    {
+      label: "Останній імпорт",
+      value: lastImport ? `${lastImport.fileName} — ${lastImport.status}` : "ще не було",
+    },
+  ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-      <h1 style={{ margin: 0, fontSize: 30, textTransform: "uppercase" }}>Dashboard</h1>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 16 }}>
-        <StatTile label="Orders" value={stats.orderCount} sub={`${stats.openOrders} open`} />
-        <StatTile label="Revenue" value={money(stats.revenue, "en")} sub="all orders" />
-        <StatTile label="Products" value={stats.productCount} />
-        <StatTile label="Low / out of stock" value={stats.lowStock.length} />
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, alignItems: "start" }}>
-        <section className="blueprint" style={{ background: "transparent", padding: 20 }}>
-          <BlueprintCorners />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12 }}>
-            <h2 style={{ margin: 0, fontSize: 20, textTransform: "uppercase" }}>Recent orders</h2>
-            <Link href="/admin/orders" style={{ fontSize: 13 }}>View all</Link>
+    <div style={{ padding: 24 }}>
+      <h1 style={{ font: "600 26px/1.1 var(--font-heading)", letterSpacing: ".02em", marginBottom: 20 }}>
+        Огляд
+      </h1>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 12 }}>
+        {cells.map((c) => (
+          <div key={c.label} className="blueprint" style={{ padding: "16px 18px" }}>
+            <i className="corner" />
+            <i className="corner" />
+            <i className="corner" />
+            <i className="corner" />
+            <div
+              style={{
+                font: "600 11px/1 var(--font-heading)",
+                letterSpacing: ".1em",
+                textTransform: "uppercase",
+                color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+                marginBottom: 10,
+              }}
+            >
+              {c.label}
+            </div>
+            <div style={{ font: "600 24px/1 var(--font-heading)" }}>{c.value}</div>
           </div>
-          {stats.recentOrders.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 14, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>No orders yet.</p>
-          ) : (
-            <table className="table" style={{ margin: 0 }}>
-              <thead>
-                <tr>
-                  <th>Order</th>
-                  <th>Customer</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: "right" }}>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.recentOrders.map((o) => (
-                  <tr key={o.no}>
-                    <td>
-                      <Link href={`/admin/orders?focus=${o.no}`} style={{ fontFamily: "var(--font-heading)", fontWeight: 600 }}>
-                        {o.no}
-                      </Link>
-                    </td>
-                    <td>{o.name}</td>
-                    <td>{STATUS_LABELS[o.status] ?? o.status}</td>
-                    <td style={{ textAlign: "right" }}>{money(o.total, "en")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        <section className="blueprint" style={{ background: "transparent", padding: 20 }}>
-          <BlueprintCorners />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12 }}>
-            <h2 style={{ margin: 0, fontSize: 20, textTransform: "uppercase" }}>Stock alerts</h2>
-            <Link href="/admin/products" style={{ fontSize: 13 }}>Manage</Link>
-          </div>
-          {stats.lowStock.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 14, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>Everything is in stock.</p>
-          ) : (
-            <table className="table" style={{ margin: 0 }}>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: "right" }}>Qty left</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.lowStock.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <Link href={`/admin/products/${p.id}`} style={{ fontFamily: "var(--font-heading)", fontWeight: 600 }}>
-                        {p.name}
-                      </Link>
-                    </td>
-                    <td style={{ color: p.status === "OUT_OF_STOCK" ? "#c0392b" : "#c07a2b" }}>
-                      {p.status === "OUT_OF_STOCK" ? "Out of stock" : "Low stock"}
-                    </td>
-                    <td style={{ textAlign: "right" }}>{p.status === "OUT_OF_STOCK" ? "0" : p.qty ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+        ))}
       </div>
     </div>
   );

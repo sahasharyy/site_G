@@ -4,14 +4,10 @@ import { useRouter, usePathname } from "next/navigation";
 import type { AdminRole } from "@/lib/admin-auth";
 
 const LINKS: { href: string; label: string; ownerOnly?: boolean }[] = [
+  // The catalogue, request, import and settings screens are rebuilt against
+  // the data contract in D2. Promo codes, bundles, reviews and stores are gone
+  // from the MVP and do not come back.
   { href: "/admin", label: "Dashboard" },
-  { href: "/admin/products", label: "Products" },
-  { href: "/admin/categories", label: "Categories" },
-  { href: "/admin/bundles", label: "Bundles" },
-  { href: "/admin/orders", label: "Orders" },
-  { href: "/admin/reviews", label: "Reviews" },
-  { href: "/admin/promos", label: "Promo codes" },
-  { href: "/admin/stores", label: "Stores" },
   { href: "/admin/users", label: "Admins", ownerOnly: true },
 ];
 

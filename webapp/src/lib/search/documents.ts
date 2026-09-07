@@ -23,6 +23,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { resolvePrice } from "../pricing";
 import { NUMERIC_ATTRIBUTES } from "../import/dictionaries";
+import { articleVariantGroup } from "./article";
 
 /** Facet attributes that arrive as a controlled vocabulary; a position may hold several. */
 export const FACET_KEYS = ["color", "material", "mounting_type", "actuation_type"] as const;
@@ -60,6 +61,17 @@ export interface ProductDocument {
 
   collection: string | null;
   isSparePart: boolean;
+
+  /**
+   * Colour variants of one product share this key.
+   *
+   * Geberit distinguishes finishes in the tail of the article — `115.770.SI.5`
+   * and `115.770.KJ.1` are the same plate in white/chrome and matt black. On a
+   * listing they should occupy one tile, not five; on a search for the exact
+   * article they must stay distinct. Grouping is therefore a query-time
+   * decision (`distinct`), and this field is what it groups on.
+   */
+  variantGroup: string;
 
   /** Availability across all warehouses. */
   inStock: boolean;
@@ -139,6 +151,7 @@ export function toProductDocument(p: ProductForIndex, globalRate: string, now: D
 
     collection: p.collection,
     isSparePart: p.isSparePart,
+    variantGroup: articleVariantGroup(p.article),
 
     inStock: p.stock.reduce((a, s) => a + s.qty, 0) > 0,
     stockTotal: p.stock.reduce((a, s) => a + s.qty, 0),

@@ -1,0 +1,177 @@
+{
+  "$comment": [
+    "The search behaviour this project is judged on (CLAUDE.md, 'Інваріанти пошуку').",
+    "Each case states the query and the article that must come back first. They are",
+    "data rather than code so that a new failing query from the client can be added",
+    "without touching the test.",
+    "",
+    "'expectFirstArticle': null means the query must return nothing — used for the",
+    "goods/spare-parts split, where finding something would be the bug.",
+    "'expectFirstVariantGroup' is used where a partial article names a product with several finishes: any of them is a correct first result, the group is what must match."
+  ],
+  "cases": [
+    {
+      "name": "article as printed",
+      "group": "four written forms of one article",
+      "query": {
+        "q": "115.770.SI.5"
+      },
+      "expectFirstArticle": "115.770.SI.5"
+    },
+    {
+      "name": "article with no separators",
+      "group": "four written forms of one article",
+      "query": {
+        "q": "115770SI5"
+      },
+      "expectFirstArticle": "115.770.SI.5"
+    },
+    {
+      "name": "article with spaces, lower case",
+      "group": "four written forms of one article",
+      "query": {
+        "q": "115 770 si 5"
+      },
+      "expectFirstArticle": "115.770.SI.5"
+    },
+    {
+      "name": "article with dashes",
+      "group": "four written forms of one article",
+      "query": {
+        "q": "115-770-SI-5"
+      },
+      "expectFirstArticle": "115.770.SI.5"
+    },
+    {
+      "name": "leading digits reach the product, not one finish of it",
+      "group": "partial articles",
+      "query": {
+        "q": "115770"
+      },
+      "expectFirstVariantGroup": "115.770",
+      "why": "Three finishes share this prefix; the customer has not typed the part that tells them apart."
+    },
+    {
+      "name": "first two groups",
+      "group": "partial articles",
+      "query": {
+        "q": "111.300"
+      },
+      "expectFirstArticle": "111.300.00.5"
+    },
+    {
+      "name": "partial article of a pipe",
+      "group": "partial articles",
+      "query": {
+        "q": "602130"
+      },
+      "expectFirstArticle": "602.130.00.1"
+    },
+    {
+      "name": "partial article of a channel",
+      "group": "partial articles",
+      "query": {
+        "q": "154.440"
+      },
+      "expectFirstArticle": "154.440.00.1"
+    },
+    {
+      "name": "transposed letters in a product name",
+      "group": "misspelled names",
+      "query": {
+        "q": "Sigam20"
+      },
+      "expectFirstArticle": "115.770.SI.5"
+    },
+    {
+      "name": "missing letter in a product name",
+      "group": "misspelled names",
+      "query": {
+        "q": "CleanLne60"
+      },
+      "expectFirstArticle": "154.440.00.1"
+    },
+    {
+      "name": "misspelled Omega",
+      "group": "misspelled names",
+      "query": {
+        "q": "Onega20"
+      },
+      "expectFirstArticle": "115.085.KK.1"
+    },
+    {
+      "name": "misspelled AquaClean Tuma",
+      "group": "misspelled names",
+      "query": {
+        "q": "AquaClena Tuma"
+      },
+      "expectFirstArticle": "146.140.11.1"
+    },
+    {
+      "name": "Ukrainian name",
+      "group": "three languages",
+      "query": {
+        "q": "Sigma50 клавіша змиву"
+      },
+      "expectFirstArticle": "115.788.11.5"
+    },
+    {
+      "name": "English name",
+      "group": "three languages",
+      "query": {
+        "q": "shower channel"
+      },
+      "expectFirstArticle": "154.440.00.1"
+    },
+    {
+      "name": "English name of a plate",
+      "group": "three languages",
+      "query": {
+        "q": "Sigma20 flush plate"
+      },
+      "expectFirstArticle": "115.770.SI.5"
+    },
+    {
+      "name": "Russian name",
+      "group": "three languages",
+      "query": {
+        "q": "унитаз подвесной"
+      },
+      "expectFirstArticle": "500.800.01.2"
+    },
+    {
+      "name": "Russian name of a channel",
+      "group": "three languages",
+      "query": {
+        "q": "душевой канал"
+      },
+      "expectFirstArticle": "154.440.00.1"
+    },
+    {
+      "name": "a spare part is found when spare parts are asked for",
+      "group": "goods and spare parts do not mix",
+      "query": {
+        "q": "клапан типу 240",
+        "spareParts": true
+      },
+      "expectFirstArticle": "241.089.00.1"
+    },
+    {
+      "name": "the same part is absent from a search of finished goods",
+      "group": "goods and spare parts do not mix",
+      "query": {
+        "q": "клапан типу 240",
+        "spareParts": false
+      },
+      "expectFirstArticle": null
+    },
+    {
+      "name": "an exact article outranks a name that scores higher",
+      "group": "exact match wins",
+      "query": {
+        "q": "115.770.KK.1"
+      },
+      "expectFirstArticle": "115.770.KK.1"
+    }
+  ]
+}

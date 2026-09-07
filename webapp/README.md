@@ -38,7 +38,7 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 86 tests — import gateway, pricing, search index
+npm test                    # 120 tests — import gateway, pricing, search
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 ```
@@ -59,6 +59,24 @@ never serves an empty index; a manual edit updates just the affected documents.
 The indexed price is in **euro**, not hryvnia: the rate is a constant multiplier
 so ordering is identical, a hryvnia range filter converts its two bounds at query
 time, and a rate change therefore needs no reindex at all.
+
+**Article search** works whatever the customer types — `115.770.SI.5`,
+`115770SI5`, `115 770 si 5`, `115-770-SI-5` are one position, because the same
+normalisation runs at index time and query time. Typo tolerance is on for names
+and **off for articles**: `.SI.5` and `.SI.6` may be different products, and one
+typo bridging them would sell someone the wrong part with full confidence. A
+query that mixes the two — `Sigma20 115.770.KK.1`, which is how a code actually
+arrives — searches as text but is led by the article inside it.
+
+A *partial* article names the product rather than one finish of it: `115770`
+cannot mean white/chrome rather than matt black, since the customer has not typed
+the part that distinguishes them, so it collapses to one result per colour
+variant. Spare parts and finished goods never mix in one result set. An empty
+result is never a dead end — the facets are dropped first, then an unrecognised
+finish falls back to its variant group.
+
+The queries this is judged on live in `test/search-cases.json` as data, so a
+query that disappoints someone in the office can be added without touching code.
 
 ## Prices
 

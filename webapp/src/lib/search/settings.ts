@@ -35,6 +35,7 @@ export const PRODUCT_INDEX_SETTINGS: Settings = {
     "categoryPath",
     "collection",
     "isSparePart",
+    "variantGroup",
     "inStock",
     "lifecycle",
     "priceEur",
@@ -44,6 +45,20 @@ export const PRODUCT_INDEX_SETTINGS: Settings = {
   ],
 
   sortableAttributes: ["priceEur", "name_uk", "article"],
+
+  /**
+   * Typo tolerance is for names, never for articles.
+   *
+   * `115.770.SI.5` and `115.770.SI.6` may be different products; letting one
+   * typo bridge them would hand a customer the wrong part with full confidence.
+   * Names are the opposite case — "Sigam20" should still find Sigma20 — so the
+   * tolerance stays on everywhere else.
+   */
+  typoTolerance: {
+    enabled: true,
+    disableOnAttributes: ["article", "articleNormalized"],
+    minWordSizeForTypos: { oneTypo: 4, twoTypos: 8 },
+  },
 
   rankingRules: ["words", "typo", "proximity", "attribute", "sort", "exactness"],
 

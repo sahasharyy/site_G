@@ -10,5 +10,14 @@ export { searchClient, makeSearchClient, PRODUCTS_INDEX, PRODUCTS_INDEX_STAGING 
 export { PRODUCT_INDEX_SETTINGS } from "./settings";
 export { toProductDocument, productDocumentInclude, FACET_KEYS, RANGE_KEYS } from "./documents";
 export type { ProductDocument, ProductForIndex, FacetKey, RangeKey } from "./documents";
+export { searchProducts, findByArticle } from "./query";
+export type { SearchQuery, SearchOutcome, SortOrder, Fallback } from "./query";
+export {
+  normalizeArticleQuery,
+  looksLikeArticle,
+  isPureArticleQuery,
+  extractArticleToken,
+  articleVariantGroup,
+} from "./article";
 export { reindexAll, indexProducts, removeProducts, indexedCount } from "./sync";
 export type { SyncResult, IndexNames } from "./sync";

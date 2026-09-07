@@ -38,9 +38,10 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 120 tests — import gateway, pricing, search
+npm test                    # 136 tests — import gateway, pricing, search, URL state
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
+npm run test:e2e            # catalogue over HTTP — needs the app already running
 ```
 
 `npm test` needs a running PostgreSQL **and** Meilisearch: the import, pricing and
@@ -77,6 +78,20 @@ finish falls back to its variant group.
 
 The queries this is judged on live in `test/search-cases.json` as data, so a
 query that disappoints someone in the office can be added without touching code.
+
+## Catalogue state
+
+`/catalog` reads its entire state from the query string —
+`?q=&cat=&collection=&color=&material=&instock=&pmin=&pmax=&sort=&page=` — and
+renders on the server. There is no filter state in the browser, so there is none
+to lose: **changing the sort order cannot drop the filters**, which is the
+failure that started this project. Every control is a link whose href carries
+the whole state, which also means the back button works, any view is shareable,
+and a crawler can follow the catalogue without running JavaScript.
+
+Sorting keeps the page as well as the filters — re-sorting changes the view, not
+the result set. Changing a facet returns to page one, because the result set has
+changed and page four of the old one means nothing.
 
 ## Prices
 

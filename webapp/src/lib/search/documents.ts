@@ -82,6 +82,14 @@ export interface ProductDocument {
   /** Catalogue price before any override — kept so "was/now" can be shown. */
   priceEurBase: number;
   hasPriceOverride: boolean;
+  /**
+   * The position's own EUR→UAH rate, when its override carries one.
+   *
+   * Indexed even though the global rate deliberately is not: this one belongs
+   * to the position and changes with it, and without it a listing would price a
+   * special-rate item at the global rate while its own page priced it correctly.
+   */
+  rateOverride: number | null;
 
   lifecycle: string;
 
@@ -159,6 +167,10 @@ export function toProductDocument(p: ProductForIndex, globalRate: string, now: D
     priceEur: Number(price.eur),
     priceEurBase: Number(p.priceEur),
     hasPriceOverride: price.priceSource === "override",
+    rateOverride:
+      price.rateSource === "override" && p.priceOverride?.rateOverride != null
+        ? Number(p.priceOverride.rateOverride)
+        : null,
 
     lifecycle: p.lifecycle,
 

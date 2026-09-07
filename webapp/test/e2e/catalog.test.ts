@@ -1,0 +1,137 @@
+/**
+ * The catalogue, over HTTP (B3).
+ *
+ * Needs a built server already running — `npm run build && npm run start` —
+ * because what is under test is the HTML that reaches a browser, and the point
+ * of the exercise is that it arrives complete. Run with:
+ *
+ *   npm run test:e2e
+ *
+ * It refuses rather than skips when nothing is listening: a silent skip would
+ * turn the one check that proves server rendering into a no-op.
+ */
+
+import { test, describe, before } from "node:test";
+import assert from "node:assert/strict";
+
+const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+
+async function html(path: string): Promise<string> {
+  const res = await fetch(`${BASE}${path}`, { headers: { "user-agent": "geberit-e2e" } });
+  assert.equal(res.status, 200, `${path} returned ${res.status}`);
+  return res.text();
+}
+
+/** Strip tags, so assertions are about what a reader (or a crawler) sees. */
+const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+/**
+ * How many facets the page reports as active.
+ *
+ * The count is read with a whitespace-tolerant pattern because React renders
+ * `Скинути ({n})` as three separate text nodes, so the served markup contains
+ * "Скинути ( 2 )" once the tags are stripped.
+ */
+function activeFacets(h: string): number | null {
+  const m = text(h).match(/Скинути\s*\(\s*(\d+)\s*\)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** The result count the page shows. */
+function found(h: string): number | null {
+  const m = text(h).match(/Знайдено:\s*(\d+)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** Articles in the order they were rendered. */
+function articles(h: string): string[] {
+  return [...text(h).matchAll(/\b(\d{3}\.\d{3}\.[A-Z0-9]{2}\.\d)\b/g)].map((m) => m[1]);
+}
+
+before(async () => {
+  try {
+    await fetch(`${BASE}/`);
+  } catch {
+    throw new Error(
+      `Nothing is listening on ${BASE}. Start the app first: npm run build && npm run start`
+    );
+  }
+});
+
+describe("the catalogue renders on the server", () => {
+  test("a plain request returns products in the HTML, not an empty shell", async () => {
+    const h = await html("/catalog");
+    const t = text(h);
+    assert.ok(/Geberit/.test(t), "no product names in the markup");
+    assert.ok(/Знайдено: \d+/.test(t), "no result count");
+    assert.match(t, /₴/, "prices should be rendered as hryvnia");
+    // A crawler sees the goods without running a line of JavaScript.
+    assert.ok(h.includes("115."), "no articles in the markup");
+  });
+
+  test("facet links are real hrefs carrying the whole state", async () => {
+    const h = await html("/catalog?cat=%D0%A2%D0%BE%D0%B2%D0%B0%D1%80%D0%B8");
+    assert.ok(/href="\/catalog\?[^"]*cat=/.test(h), "facet links must carry the category");
+  });
+});
+
+describe("changing the sort keeps the filters — the failure this project exists to fix", () => {
+  const withFacets = "/catalog?color=%D0%B1%D1%96%D0%BB%D0%B8%D0%B9&material=%D0%BF%D0%BB%D0%B0%D1%81%D1%82%D0%B8%D0%BA";
+
+  test("two facets applied are reflected in the page", async () => {
+    const h = await html(withFacets);
+    assert.equal(activeFacets(h), 2, "both facets should register as active");
+  });
+
+  test("the sort links keep both facets", async () => {
+    const h = await html(withFacets);
+    const sortLinks = [...h.matchAll(/href="(\/catalog\?[^"]*sort=[^"]*)"/g)].map((m) => m[1]);
+    assert.ok(sortLinks.length >= 3, `expected sort links, found ${sortLinks.length}`);
+    for (const href of sortLinks) {
+      assert.ok(href.includes("color="), `sort link dropped the colour facet: ${href}`);
+      assert.ok(href.includes("material="), `sort link dropped the material facet: ${href}`);
+    }
+  });
+
+  test("following a sort link keeps the facets on the next page too", async () => {
+    const h = await html(withFacets);
+    const href = [...h.matchAll(/href="(\/catalog\?[^"]*sort=price_asc[^"]*)"/g)][0]?.[1];
+    assert.ok(href, "no price-ascending sort link");
+    const sorted = await html(href.replace(/&amp;/g, "&"));
+    assert.equal(activeFacets(sorted), 2, "the facets did not survive the sort change");
+  });
+
+  test("the URL reproduces the state on reload", async () => {
+    const url = `${withFacets}&sort=price_desc`;
+    const first = await html(url);
+    const second = await html(url);
+
+    // Compared on what the state actually is, not byte-for-byte: the markup
+    // carries build-specific chunk names that say nothing about the page.
+    assert.equal(activeFacets(first), 2);
+    assert.equal(activeFacets(second), activeFacets(first));
+    assert.equal(found(second), found(first));
+    assert.deepEqual(articles(second), articles(first), "the same URL must list the same products");
+  });
+});
+
+describe("paging keeps the state", () => {
+  test("page links carry the filters and the sort", async () => {
+    const h = await html("/catalog?sort=price_asc");
+    const pageLinks = [...h.matchAll(/href="(\/catalog\?[^"]*page=\d+[^"]*)"/g)].map((m) => m[1]);
+    for (const href of pageLinks) {
+      assert.ok(href.includes("sort=price_asc"), `page link dropped the sort order: ${href}`);
+    }
+  });
+});
+
+describe("no client-side filtering", () => {
+  test("the catalogue ships no filter state to the browser", async () => {
+    const h = await html("/catalog");
+    // The whole catalogue must not be embedded in the payload. 28 positions is
+    // small; 4 000 would be the failure. Guard the shape, not the size: the
+    // page should not contain a serialised product array.
+    assert.ok(!/"products":\[/.test(h), "a product array was serialised into the page");
+    assert.ok(!/CatalogProvider/.test(h), "a catalogue context leaked into the client bundle");
+  });
+});

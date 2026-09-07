@@ -19,5 +19,21 @@ export {
   extractArticleToken,
   articleVariantGroup,
 } from "./article";
+export {
+  parseCatalogState,
+  catalogStateToParams,
+  catalogHref,
+  withSort,
+  withPage,
+  toggleFacet,
+  isFacetActive,
+  clearFacets,
+  activeFacetCount,
+  toSearchQuery,
+  DEFAULT_STATE,
+  FACET_PARAMS,
+  CATALOG_PATH,
+} from "./url-state";
+export type { CatalogState, FacetName, RawSearchParams } from "./url-state";
 export { reindexAll, indexProducts, removeProducts, indexedCount } from "./sync";
 export type { SyncResult, IndexNames } from "./sync";

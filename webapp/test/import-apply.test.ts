@@ -13,10 +13,9 @@ import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
 
-import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import type { PrismaClient } from "../src/generated/prisma/client";
+import { createTestDatabase, truncateAll, type TestDatabase } from "./helpers/test-db";
 import {
   validateImport,
   applyImport,
@@ -32,40 +31,20 @@ import type { CatalogueBaseline } from "../src/lib/import";
 const FIXTURES = join(import.meta.dirname, "fixtures");
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));
 
-const TEST_SCHEMA = "import_apply_test";
-const baseUrl = process.env.DATABASE_URL;
-if (!baseUrl) {
-  throw new Error(
-    "DATABASE_URL is not set. These tests exercise transactional writes and need a real PostgreSQL instance."
-  );
-}
-const url = `${baseUrl.split("?")[0]}?schema=${TEST_SCHEMA}`;
-
+let db: TestDatabase;
 let prisma: PrismaClient;
 
-before(() => {
-  // A schema of its own, migrated from scratch, so the suite never competes
-  // with development data.
-  execFileSync("npx", ["prisma", "migrate", "deploy"], {
-    env: { ...process.env, DATABASE_URL: url },
-    stdio: "pipe",
-  });
-  prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+before(async () => {
+  db = await createTestDatabase("geberit_test_import_apply");
+  prisma = db.prisma;
 });
 
 after(async () => {
-  await prisma?.$disconnect();
-  const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: baseUrl }) });
-  await admin.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${TEST_SCHEMA}" CASCADE`);
-  await admin.$disconnect();
+  await db?.drop();
 });
 
 beforeEach(async () => {
-  await prisma.$executeRawUnsafe(
-    `TRUNCATE "Stock","Attribute","Media","Translation","Content","PriceOverride",
-             "OrderRequestItem","OrderRequest","Product","Category",
-             "ImportLog","ImportSnapshot" RESTART IDENTITY CASCADE`
-  );
+  await truncateAll(prisma);
 });
 
 /** Validate and apply a products feed, confirming when it stops for a human. */

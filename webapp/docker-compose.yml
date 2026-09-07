@@ -20,6 +20,28 @@ services:
       timeout: 5s
       retries: 10
 
+  # Self-hosted search (roadmap §7.1). Pinned to a version the client library
+  # agrees with: the swap-indexes payload gained a field in 1.16, and a 0.60
+  # client against a 1.12 server fails on exactly that call.
+  search:
+    image: getmeili/meilisearch:v1.22
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
+      MEILI_ENV: ${MEILI_ENV:-production}
+      MEILI_NO_ANALYTICS: "true"
+    ports:
+      # Loopback only, like the database: this is infrastructure, not a public
+      # endpoint, and the storefront reaches it over the compose network.
+      - "127.0.0.1:7700:7700"
+    volumes:
+      - geberit-search:/meili_data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   # One-shot: applies migrations and loads seed data, then exits. The runtime
   # image carries no Prisma CLI, so schema changes go through this service.
   #   docker compose run --rm migrate
@@ -60,8 +82,12 @@ services:
       # the container itself. Interpolating it here breaks `docker compose up`
       # for anyone who followed the quick start.
       DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:-geberit}@db:5432/${POSTGRES_DB:-geberit}?schema=public
+      MEILI_HOST: http://search:7700
+      MEILI_API_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
     depends_on:
       db:
+        condition: service_healthy
+      search:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
@@ -75,3 +101,4 @@ services:
 
 volumes:
   geberit-db:
+  geberit-search:

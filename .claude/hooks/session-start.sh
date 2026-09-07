@@ -32,3 +32,22 @@ fi
 # Apply the schema and load seed data (both idempotent).
 npx prisma migrate deploy
 npx prisma db seed
+
+# Meilisearch. The test suite and the storefront both need it; without one the
+# search tests cannot run. Downloaded once per container and left running.
+# Non-fatal: a session without search is still useful for everything else.
+MEILI_BIN="$HOME/.cache/meilisearch"
+if ! curl -fsS http://127.0.0.1:7700/health >/dev/null 2>&1; then
+  if [ ! -x "$MEILI_BIN" ]; then
+    mkdir -p "$(dirname "$MEILI_BIN")"
+    curl -fsSL -o "$MEILI_BIN" \
+      https://github.com/meilisearch/meilisearch/releases/download/v1.22.0/meilisearch-linux-amd64 \
+      && chmod +x "$MEILI_BIN" || echo "! Could not fetch Meilisearch; search tests will not run." >&2
+  fi
+  if [ -x "$MEILI_BIN" ]; then
+    mkdir -p "$HOME/.cache/meili-data"
+    nohup "$MEILI_BIN" --db-path "$HOME/.cache/meili-data/data.ms" \
+      --http-addr 127.0.0.1:7700 --master-key "${MEILI_API_KEY:-devMasterKeyForLocalTestingOnly123}" \
+      --no-analytics > "$HOME/.cache/meili.log" 2>&1 &
+  fi
+fi

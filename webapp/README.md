@@ -36,9 +36,27 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # import gateway, pricing — 71 tests
+npm test                    # 86 tests — import gateway, pricing, search index
 npm run verify:schema       # schema round-trip against the data contract
+npm run reindex             # rebuild the search index from the database
 ```
+
+`npm test` needs a running PostgreSQL **and** Meilisearch: the import, pricing and
+index behaviour it checks is transactional and referential, and a mock would prove
+nothing about either. Each database-backed suite creates and drops a database of
+its own, so a run never touches your development data.
+
+## Search
+
+Meilisearch holds one document per **published** position — unpublished positions
+have no document at all, rather than being filtered out at query time, so the
+storefront cannot leak one by forgetting a filter. A full reindex follows an
+import and is built into a staging index then swapped in atomically, so the site
+never serves an empty index; a manual edit updates just the affected documents.
+
+The indexed price is in **euro**, not hryvnia: the rate is a constant multiplier
+so ordering is identical, a hryvnia range filter converts its two bounds at query
+time, and a rate change therefore needs no reindex at all.
 
 ## Prices
 

@@ -12,6 +12,7 @@
     "verify:schema": "tsx --env-file-if-exists=.env scripts/verify-schema.ts",
     "test": "tsx --env-file-if-exists=.env --test test/*.test.ts",
     "reindex": "tsx --env-file-if-exists=.env scripts/reindex.ts",
+    "check:indexing": "tsx --env-file-if-exists=.env scripts/check-indexing.ts",
     "test:e2e": "tsx --env-file-if-exists=.env --test test/e2e/*.test.ts"
   },
   "dependencies": {

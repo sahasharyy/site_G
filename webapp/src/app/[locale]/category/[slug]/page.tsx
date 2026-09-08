@@ -8,6 +8,7 @@ import { categoryBySlug, categoryTree } from "@/lib/catalog-tree";
 import { CatalogResults, CategoryNav, Breadcrumb } from "@/components/catalog-view";
 import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
+import { indexingFor, robotsMeta } from "@/lib/seo/indexing";
 
 export const dynamic = "force-dynamic";
 
@@ -25,15 +26,27 @@ const PER_PAGE = 24;
 
 export async function generateMetadata(props: {
   params: Promise<{ locale: string; slug: string }>;
+  searchParams: Promise<RawSearchParams>;
 }): Promise<Metadata> {
-  const { locale, slug } = await props.params;
+  const [{ locale, slug }, rawParams] = await Promise.all([props.params, props.searchParams]);
   if (!isLocale(locale)) return {};
   const category = await categoryBySlug(slug, locale);
   if (!category) return { title: "404" };
+
+  // The indexing policy is decided by the URL's state, so the meta tags are
+  // computed from the same parsed state the page renders from — a filtered or
+  // sorted view cannot end up claiming to be the bare category.
+  const basePath = localePath(locale, `category/${slug}`);
+  const verdict = indexingFor(basePath, parseCatalogState(rawParams));
+
   return {
     title: category.nameUk,
+    robots: robotsMeta(verdict),
     alternates: {
-      canonical: `${siteUrl()}${localePath(locale, `category/${slug}`)}`,
+      canonical: `${siteUrl()}${verdict.canonicalPath}`,
+      // hreflang stays on the bare category in every locale: the alternates
+      // answer "this page in another language", and a facet combination is not
+      // a page that has a counterpart worth pointing at.
       languages: localeAlternates(`category/${slug}`, siteUrl()),
     },
   };

@@ -8,6 +8,7 @@ import { CatalogResults, CategoryNav } from "@/components/catalog-view";
 import { categoryTree } from "@/lib/catalog-tree";
 import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
+import { indexingFor, robotsMeta } from "@/lib/seo/indexing";
 
 export const dynamic = "force-dynamic";
 
@@ -24,14 +25,22 @@ const PER_PAGE = 24;
 
 export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<RawSearchParams>;
 }): Promise<Metadata> {
-  const { locale } = await props.params;
+  const [{ locale }, rawParams] = await Promise.all([props.params, props.searchParams]);
   if (!isLocale(locale)) return {};
   const t = dictionary(locale);
+
+  // A `?q=` on the catalogue *is* the search results page on this site, and the
+  // policy table puts search out of the index.
+  const basePath = localePath(locale, "catalog");
+  const verdict = indexingFor(basePath, parseCatalogState(rawParams));
+
   return {
     title: t.catalogue,
+    robots: robotsMeta(verdict),
     alternates: {
-      canonical: `${siteUrl()}${localePath(locale, "catalog")}`,
+      canonical: `${siteUrl()}${verdict.canonicalPath}`,
       languages: localeAlternates("catalog", siteUrl()),
     },
   };

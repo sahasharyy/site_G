@@ -3,6 +3,7 @@ import { allCategorySlugs } from "@/lib/catalog-tree";
 import { allProductSlugs } from "@/lib/product-page";
 import { LOCALES, localePath, localeAlternates, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
+import { sitemapAllows } from "@/lib/seo/indexing";
 
 /**
  * Rendered per request. A sitemap baked at build time would carry the
@@ -46,10 +47,16 @@ export default async function sitemap(props: { id: Promise<string> | string }): 
     alternates: { languages: localeAlternates(path, origin) },
   });
 
-  return [
+  const entries = [
     entry("", 1, "weekly"),
     entry("catalog", 0.9, "daily"),
     ...categories.map((slug) => entry(`category/${slug}`, 0.8, "weekly")),
     ...products.map((slug) => entry(`product/${slug}`, 0.7, "weekly")),
   ];
+
+  // The C4 policy has the last word rather than the shape of the list above.
+  // Nothing here is expected to be dropped today; the filter is what stops a
+  // later "just add the popular filters to the sitemap" from contradicting the
+  // noindex the page itself will still be serving.
+  return entries.filter((e) => sitemapAllows(e.url.slice(origin.length)));
 }

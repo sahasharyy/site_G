@@ -164,6 +164,47 @@ header set in `src/proxy.ts`, so switching language on a product page lands on
 that product in the other language instead of the home page — without shipping
 JavaScript to every storefront page or putting the links behind hydration.
 
+## What gets indexed
+
+A faceted catalogue generates an effectively unbounded number of URLs. Letting a
+crawler index all of them spends the crawl budget on near-duplicates and buries
+the pages that matter — so the policy table in `CLAUDE.md` is implemented as
+meta tags in `src/lib/seo/indexing.ts`, not left as an intention.
+
+| URL | robots | canonical |
+|---|---|---|
+| Category, no parameters | `index, follow` | itself |
+| Category + one white-listed facet (`collection`, `color`) | `index, follow` | itself |
+| Two or more facet values | `noindex, follow` | itself |
+| Any `?sort=` | `noindex, follow` | the bare category |
+| Pagination | `index, follow` | itself |
+| Price range, availability | `noindex, follow` | itself |
+| Search (`?q=`) | `noindex, follow` | itself |
+
+Two of those rows are load-bearing. **Pagination is self-canonical** — pointing
+page 2 at page 1, the once-common trick, hides everything past the first page,
+which for a 4 000-position catalogue is most of it. And a **single** white-listed
+facet is indexable because one collection is a page someone searches for
+("Sigma 20"), whereas a colour and a material and a mounting together is a
+query. Everything is `follow` in every row: a page can be unworthy of the index
+and still be the only route to pages that are not.
+
+Defaults written out explicitly — `?sort=relevance`, `?page=1` — canonicalise to
+the bare category, so they are not a second address for the same page.
+
+The sitemap is filtered through the same function. A sitemap says "these are the
+pages worth indexing", so listing one whose meta tags say `noindex` contradicts
+the page itself; tying both to `indexingFor` means they cannot disagree.
+
+```bash
+npm run check:indexing      # 169 URLs on the running site
+```
+
+The checker walks real URLs and compares the served HTML against expectations
+**transcribed by hand from the table above**, rather than by asking the policy
+what the policy thinks — a checker that computes its own expectations passes
+just as happily with the policy broken.
+
 ## Prices
 
 Prices are stored in **EUR with 20 % VAT already included** and converted to
@@ -233,9 +274,9 @@ The data layer is complete and the interface is not. Blocks A and B of
 `docs/agent-tasks.md` are done — PostgreSQL, the schema from the data contract,
 the import gateway with validation, snapshots and rollback, prices with the EUR
 rate and overrides, and the search index — as are C1–C3: category pages, product
-pages and the three locales. Still outstanding in block C is the indexing policy
-(C4) and the cart and request form (C5); block D is the admin panel and its
-security, block E the image pipeline, CI and monitoring.
+pages, the three locales and the indexing policy. Still outstanding in block C
+is the cart and request form (C5); block D is the admin panel and its security,
+block E the image pipeline, CI and monitoring.
 
 Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 
@@ -275,11 +316,13 @@ src/lib/pricing.ts        EUR → override → rate → hryvnia; VAT already inc
 src/lib/settings.ts       the EUR rate and other site settings
 src/lib/db.ts             Prisma client (pg driver adapter)
 src/lib/locale.ts         locales, path prefixes, hreflang, translation fallback
+src/lib/seo/indexing.ts   the indexing policy: robots and canonical per URL shape
 src/proxy.ts              exposes the request path to server components
 src/app/[locale]/         storefront, one root layout per locale
 src/app/(admin)/          admin panel, its own root layout, no locale prefix
 scripts/reindex.ts        rebuild the search index from the database
 scripts/verify-schema.ts  schema round-trip against the data contract
+scripts/check-indexing.ts robots/canonical on the running site vs. the policy table
 test/                     import gateway, pricing, search index; fixtures in test/fixtures/
 ```
 

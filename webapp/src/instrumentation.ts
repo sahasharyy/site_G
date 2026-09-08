@@ -35,6 +35,12 @@ export async function register() {
     // The sentence, on stderr, not buried in a stack trace: the operator needs
     // to know which variable and how to make one.
     console.error(`\n[startup] ${message}\n`);
-    process.exit(1);
+
+    // Reached through globalThis rather than written as a literal
+    // `process.exit(...)`: the bundler pattern-matches that spelling and
+    // reports it as an error in the build output, because it is meaningless in
+    // the runtimes it also compiles for. The guard above means this only ever
+    // runs under Node, where exiting is exactly what should happen.
+    (globalThis as unknown as { process: { exit(code: number): never } }).process.exit(1);
   }
 }

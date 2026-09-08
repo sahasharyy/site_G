@@ -38,11 +38,11 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 182 tests — import gateway, pricing, search, URL state, cart
+npm test                    # 187 tests — import gateway, pricing, search, URL state, cart
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
-npm run test:e2e            # 61 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 70 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -294,6 +294,61 @@ ADMIN_SESSION_SECRET="<random hex>"      # required; the app refuses to start wi
 **PostgreSQL only** — SQLite is not a supported target. Both the schema and the
 driver adapter are Postgres-specific.
 
+## The admin panel
+
+Seven screens, and the split between them follows the line the data contract
+draws rather than the shape of the database.
+
+**What the feed owns is shown and not editable.** On a product page the price,
+name, category and lifecycle are read-only, because every `products` import
+overwrites them; editing them here would be typing into a field that a nightly
+job silently reverts. What a person owns — the publication flag, descriptions
+and SEO text in three languages — is editable, and lives in tables the import
+has no column to write to. That separation is structural, so the page can state
+it plainly instead of relying on an editor's restraint.
+
+Stock is the deliberate exception: it can be corrected by hand, because a shelf
+can be counted between exports. The next import overwrites the correction, and
+the screen says so.
+
+**The EUR rate is owner-only.** It silently reprices all 4 000 positions, since
+no hryvnia figure is stored anywhere — the storefront computes it at render
+time. The settings screen shows what a real position will cost after the change
+before it is saved, and a rate of zero or a non-number is refused rather than
+stored, because a stored bad rate renders as a catalogue of plausible wrong
+prices.
+
+**Import is preview → confirm → apply, with a journal and a rollback.** An
+uploaded file is staged on disk and validated before anything is written; the
+preview shows the verdict, the counts, the volume anomalies and, for price
+overrides, the mandatory table of what will change. A rejected file offers no
+apply button and would be refused by the gateway anyway. Confirming
+re-validates rather than trusting the preview, so what is applied is provably
+what was approved and not merely a file with the same name. Every applied run
+keeps its snapshot, and rolling back restores the database **and** the search
+index together — one action, because a half-undone import leaves the storefront
+and search disagreeing while looking fine.
+
+The index is rebuilt from the restored database rather than replayed from
+stored documents. A document is a pure function of a published position and the
+rate, so storing thousands of them in every snapshot row would bloat the table
+and go stale the moment the document shape changed.
+
+**Price overrides get their own screen, with open-ended ones separated.** An
+override outranks the catalogue price and survives a full import, so it is the
+one thing that can quietly hold a position at a price the accounting system no
+longer believes in. The ones with no end date never lapse on their own; they
+are listed first and marked, because "which of these did we mean to be
+forever?" is the question the screen exists to answer.
+
+Authorisation is checked inside every Server Action, not only by hiding a
+screen. An action is a public endpoint like any other, and `test/e2e/admin-panel.test.ts`
+signs in as an editor and posts to the owner-only rate action directly to prove
+it is refused.
+
+Not here, and not returning: promo codes, bundles, reviews, stores, warranty
+registration.
+
 ## Admin security
 
 Four rules, each of which the previous code broke.
@@ -373,8 +428,8 @@ the import gateway with validation, snapshots and rollback, prices with the EUR
 rate and overrides, and the search index — as are C1–C3: category pages, product
 pages, the three locales, the indexing policy, and the cart and request form —
 so all of blocks A, B and C are complete. Block D is the admin panel and its
-security, block E the image pipeline, CI and monitoring. D1 (authentication security)
-is done; D2 and D3 are not.
+security, block E the image pipeline, CI and monitoring. D1 (authentication security) and
+D2 (the admin panel) are done; D3 (personal-data retention) is not.
 
 Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 
@@ -386,6 +441,11 @@ Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 - `/sitemap/{uk,en,ru}.xml`, `/robots.txt` — one sitemap per locale
 - `/admin` — dashboard: catalogue counts, positions missing from the feed,
   active price overrides, the EUR rate, the last import
+- `/admin/catalog`, `/admin/catalog/<article>` — publication, stock, three-language text
+- `/admin/requests`, `/admin/requests/<id>` — customer requests and their statuses
+- `/admin/imports`, `/admin/imports/<id>` — upload, preview, journal, rollback
+- `/admin/prices` — active price overrides, open-ended ones called out
+- `/admin/settings` — the EUR rate (owner only)
 - `/admin/login`, `/admin/users` — authentication and admin accounts
 
 The storefront and the admin panel have **separate root layouts** (`src/app/[locale]`
@@ -422,6 +482,7 @@ src/lib/mail.ts          Resend over HTTPS, or an .eml dev inbox when unconfigur
 src/lib/admin-auth.ts    session secret, tokens, password hashing — no fallbacks
 src/lib/admin-session.ts the server-side session registry: issue, resolve, revoke
 src/instrumentation.ts   startup checks; refuses to boot without the session secret
+src/lib/admin/           admin service layer: import staging, actions, search snapshot
 src/proxy.ts              exposes the request path to server components
 src/app/[locale]/         storefront, one root layout per locale
 src/app/(admin)/          admin panel, its own root layout, no locale prefix

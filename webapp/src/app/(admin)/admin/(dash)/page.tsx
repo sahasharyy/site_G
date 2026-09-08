@@ -1,22 +1,24 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Minimal dashboard against the new data model.
+ * The overview.
  *
- * The previous one counted orders, revenue and low stock — none of which the
- * MVP has any more: the site takes requests, not orders, and stock lives per
- * warehouse. D2 builds the real screens (EUR rate, requests, import with
- * journal and rollback, active price overrides).
+ * Six numbers, chosen because each one is a question somebody actually asks
+ * and each links to the screen that answers it. The old dashboard counted
+ * orders and revenue, neither of which exists: the site takes requests and
+ * issues no invoices.
  */
 export default async function AdminDashboard() {
-  const [total, published, missing, overrides, lastImport] = await Promise.all([
+  const [total, published, missing, overrides, newRequests, lastImport] = await Promise.all([
     prisma.product.count(),
     prisma.product.count({ where: { isPublished: true } }),
     prisma.product.count({ where: { missingInFeed: true } }),
     prisma.priceOverride.count(),
+    prisma.orderRequest.count({ where: { status: "NEW" } }),
     prisma.importLog.findFirst({ orderBy: { startedAt: "desc" } }),
   ]);
 
@@ -27,15 +29,17 @@ export default async function AdminDashboard() {
     rate = "не встановлено";
   }
 
-  const cells: { label: string; value: string }[] = [
-    { label: "Позицій у каталозі", value: String(total) },
-    { label: "Опубліковано", value: String(published) },
-    { label: "Відсутні у вивантаженні", value: String(missing) },
-    { label: "Активних перевизначень ціни", value: String(overrides) },
-    { label: "Курс EUR", value: rate },
+  const cells: { label: string; value: string; href: string }[] = [
+    { label: "Нових заявок", value: String(newRequests), href: "/admin/requests?status=NEW" },
+    { label: "Позицій у каталозі", value: String(total), href: "/admin/catalog" },
+    { label: "Опубліковано", value: String(published), href: "/admin/catalog?filter=published" },
+    { label: "Немає у вивантаженні", value: String(missing), href: "/admin/catalog?filter=missing" },
+    { label: "Перевизначень ціни", value: String(overrides), href: "/admin/prices" },
+    { label: "Курс EUR", value: rate, href: "/admin/settings" },
     {
       label: "Останній імпорт",
       value: lastImport ? `${lastImport.fileName} — ${lastImport.status}` : "ще не було",
+      href: "/admin/imports",
     },
   ];
 
@@ -46,7 +50,12 @@ export default async function AdminDashboard() {
       </h1>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 12 }}>
         {cells.map((c) => (
-          <div key={c.label} className="blueprint" style={{ padding: "16px 18px" }}>
+          <Link
+            key={c.label}
+            href={c.href}
+            className="blueprint"
+            style={{ padding: "16px 18px", textDecoration: "none", color: "inherit", display: "block" }}
+          >
             <i className="corner" />
             <i className="corner" />
             <i className="corner" />
@@ -63,7 +72,7 @@ export default async function AdminDashboard() {
               {c.label}
             </div>
             <div style={{ font: "600 24px/1 var(--font-heading)" }}>{c.value}</div>
-          </div>
+          </Link>
         ))}
       </div>
     </div>

@@ -20,19 +20,38 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { revokeAllSessions } from "../../src/lib/admin-session";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
-const USERNAME = (process.env.ADMIN_USERNAME ?? "admin").toLowerCase();
-const PASSWORD = process.env.ADMIN_PASSWORD ?? "";
+
+/**
+ * An account belonging to this suite alone.
+ *
+ * Sharing the deployment's admin account across suites was a real bug: the
+ * revocation test below signs that account out *everywhere*, which silently
+ * killed the session another suite was holding, and both only failed when run
+ * together. A suite that destroys shared state has to own that state.
+ */
+const USERNAME = `e2e-sec-${Date.now()}`;
+const PASSWORD = "e2e-security-suite-password";
 
 let prisma: PrismaClient;
+let userId: number;
 
 before(async () => {
   const connectionString = process.env.DATABASE_URL;
   assert.ok(connectionString, "DATABASE_URL is required");
-  assert.ok(PASSWORD, "ADMIN_PASSWORD is required to sign in during this suite");
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+
+  const { hashPassword } = await import("../../src/lib/admin-auth");
+  const user = await prisma.adminUser.create({
+    data: { username: USERNAME, passwordHash: hashPassword(PASSWORD), role: "OWNER" },
+  });
+  userId = user.id;
 });
 
 after(async () => {
+  if (userId) {
+    await prisma.adminSession.deleteMany({ where: { userId } });
+    await prisma.adminUser.delete({ where: { id: userId } }).catch(() => {});
+  }
   await prisma?.$disconnect();
 });
 
@@ -125,8 +144,7 @@ describe("a revoked session stops working immediately", () => {
     const before = await fetch(`${BASE}/api/admin/guard-probe`, { headers: { cookie } });
     assert.equal(before.status, 200);
 
-    const user = await prisma.adminUser.findUniqueOrThrow({ where: { username: USERNAME } });
-    await revokeAllSessions(prisma, user.id);
+    await revokeAllSessions(prisma, userId);
 
     const after = await fetch(`${BASE}/api/admin/guard-probe`, { headers: { cookie } });
     assert.equal(after.status, 401, "a revoked session was still accepted");

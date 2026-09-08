@@ -106,6 +106,56 @@ export interface Dictionary {
   material: string;
   mounting: string;
   actuation: string;
+
+  // ── Cart and request (C5) ──────────────────────────────────────────────────
+  cart: string;
+  cartEmpty: string;
+  cartEmptyHint: string;
+  addToCart: string;
+  inCart: string;
+  quantity: string;
+  remove: string;
+  update: string;
+  lineTotal: string;
+  cartTotal: string;
+  cartDropped: string;
+  continueShopping: string;
+  proceedToRequest: string;
+  requestTitle: string;
+  requestIntro: string;
+  requestContacts: string;
+  requestName: string;
+  requestPhone: string;
+  requestEmail: string;
+  requestEmailHint: string;
+  requestInvoicing: string;
+  requestCompany: string;
+  requestEdrpou: string;
+  requestDelivery: string;
+  requestShipNp: string;
+  requestShipCourier: string;
+  requestShipPickup: string;
+  requestCity: string;
+  requestBranch: string;
+  requestAddress: string;
+  requestComment: string;
+  requestSubmit: string;
+  requestOptional: string;
+  requestSent: string;
+  requestSentBody: string;
+  requestNumberLabel: string;
+  requestNotAnOrder: string;
+  errRequired: string;
+  errInvalid: string;
+  errTooLong: string;
+  errEmptyCart: string;
+  errRateLimited: string;
+  errWriteFailed: string;
+  requestMailSubject: string;
+  requestMailGreeting: string;
+  requestMailBody: string;
+  requestMailTotal: string;
+  requestMailClosing: string;
 }
 
 const uk: Dictionary = {
@@ -144,6 +194,57 @@ const uk: Dictionary = {
   material: "Матеріал",
   mounting: "Тип монтажу",
   actuation: "Привід",
+
+  cart: "Кошик",
+  cartEmpty: "Кошик порожній",
+  cartEmptyHint: "Знайдіть позицію за артикулом або оберіть у каталозі.",
+  addToCart: "У кошик",
+  inCart: "у кошику",
+  quantity: "Кількість",
+  remove: "Прибрати",
+  update: "Оновити",
+  lineTotal: "Сума",
+  cartTotal: "Разом орієнтовно",
+  cartDropped: "Ці позиції більше не доступні і були прибрані з кошика:",
+  continueShopping: "Далі до каталогу",
+  proceedToRequest: "Оформити заявку",
+  requestTitle: "Заявка",
+  requestIntro:
+    "Сайт не приймає оплату і не виставляє рахунок. Ви залишаєте заявку — менеджер зв'яжеться з вами, узгодить наявність і виставить рахунок.",
+  requestContacts: "Контакти",
+  requestName: "Ім'я",
+  requestPhone: "Телефон",
+  requestEmail: "E-mail",
+  requestEmailHint: "Якщо вкажете — надішлемо копію заявки.",
+  requestInvoicing: "Реквізити для рахунку",
+  requestCompany: "Компанія",
+  requestEdrpou: "ЄДРПОУ або ІПН",
+  requestDelivery: "Доставка",
+  requestShipNp: "Нова Пошта",
+  requestShipCourier: "Кур'єр",
+  requestShipPickup: "Самовивіз",
+  requestCity: "Місто",
+  requestBranch: "Відділення",
+  requestAddress: "Адреса",
+  requestComment: "Коментар",
+  requestSubmit: "Надіслати заявку",
+  requestOptional: "необов'язково",
+  requestSent: "Заявку прийнято",
+  requestSentBody: "Менеджер зв'яжеться з вами найближчим часом.",
+  requestNumberLabel: "Номер заявки",
+  requestNotAnOrder: "Це заявка, а не замовлення. Оплата не проводилась.",
+  errRequired: "Заповніть це поле",
+  errInvalid: "Перевірте значення",
+  errTooLong: "Занадто довго",
+  errEmptyCart: "Кошик порожній",
+  errRateLimited: "Забагато заявок з цієї адреси. Спробуйте за хвилину.",
+  errWriteFailed: "Не вдалося зберегти заявку. Спробуйте ще раз або зателефонуйте нам.",
+  requestMailSubject: "Ваша заявка {no}",
+  requestMailGreeting: "Вітаємо, {name}!",
+  requestMailBody:
+    "Ми отримали вашу заявку {no}. Менеджер зв'яжеться з вами, щоб узгодити наявність і виставити рахунок.",
+  requestMailTotal: "Разом орієнтовно",
+  requestMailClosing: "Дякуємо, що обрали нас.",
 };
 
 const en: Dictionary = {
@@ -182,6 +283,57 @@ const en: Dictionary = {
   material: "Material",
   mounting: "Mounting",
   actuation: "Actuation",
+
+  cart: "Cart",
+  cartEmpty: "The cart is empty",
+  cartEmptyHint: "Find a position by article number, or pick one from the catalogue.",
+  addToCart: "Add to cart",
+  inCart: "in the cart",
+  quantity: "Quantity",
+  remove: "Remove",
+  update: "Update",
+  lineTotal: "Line total",
+  cartTotal: "Indicative total",
+  cartDropped: "These positions are no longer available and were removed from the cart:",
+  continueShopping: "Back to the catalogue",
+  proceedToRequest: "Send a request",
+  requestTitle: "Request",
+  requestIntro:
+    "The site takes no payment and issues no invoice. You leave a request \u2014 a manager will contact you, confirm availability and raise the invoice.",
+  requestContacts: "Contact details",
+  requestName: "Name",
+  requestPhone: "Phone",
+  requestEmail: "E-mail",
+  requestEmailHint: "If you give one, we will send you a copy of the request.",
+  requestInvoicing: "Invoicing details",
+  requestCompany: "Company",
+  requestEdrpou: "EDRPOU or tax number",
+  requestDelivery: "Delivery",
+  requestShipNp: "Nova Poshta",
+  requestShipCourier: "Courier",
+  requestShipPickup: "Collection",
+  requestCity: "City",
+  requestBranch: "Branch",
+  requestAddress: "Address",
+  requestComment: "Comment",
+  requestSubmit: "Send the request",
+  requestOptional: "optional",
+  requestSent: "Request received",
+  requestSentBody: "A manager will be in touch shortly.",
+  requestNumberLabel: "Request number",
+  requestNotAnOrder: "This is a request, not an order. No payment has been taken.",
+  errRequired: "Please fill this in",
+  errInvalid: "Please check this value",
+  errTooLong: "Too long",
+  errEmptyCart: "The cart is empty",
+  errRateLimited: "Too many requests from this address. Please try again in a minute.",
+  errWriteFailed: "The request could not be saved. Please try again, or call us.",
+  requestMailSubject: "Your request {no}",
+  requestMailGreeting: "Hello {name},",
+  requestMailBody:
+    "We have received your request {no}. A manager will contact you to confirm availability and raise the invoice.",
+  requestMailTotal: "Indicative total",
+  requestMailClosing: "Thank you for choosing us.",
 };
 
 const ru: Dictionary = {
@@ -220,6 +372,57 @@ const ru: Dictionary = {
   material: "Материал",
   mounting: "Тип монтажа",
   actuation: "Привод",
+
+  cart: "Корзина",
+  cartEmpty: "Корзина пуста",
+  cartEmptyHint: "Найдите позицию по артикулу или выберите в каталоге.",
+  addToCart: "В корзину",
+  inCart: "в корзине",
+  quantity: "Количество",
+  remove: "Убрать",
+  update: "Обновить",
+  lineTotal: "Сумма",
+  cartTotal: "Итого ориентировочно",
+  cartDropped: "Эти позиции больше недоступны и были убраны из корзины:",
+  continueShopping: "Дальше в каталог",
+  proceedToRequest: "Оформить заявку",
+  requestTitle: "Заявка",
+  requestIntro:
+    "Сайт не принимает оплату и не выставляет счёт. Вы оставляете заявку \u2014 менеджер свяжется с вами, согласует наличие и выставит счёт.",
+  requestContacts: "Контакты",
+  requestName: "Имя",
+  requestPhone: "Телефон",
+  requestEmail: "E-mail",
+  requestEmailHint: "Если укажете \u2014 пришлём копию заявки.",
+  requestInvoicing: "Реквизиты для счёта",
+  requestCompany: "Компания",
+  requestEdrpou: "ЕГРПОУ или ИНН",
+  requestDelivery: "Доставка",
+  requestShipNp: "Новая Почта",
+  requestShipCourier: "Курьер",
+  requestShipPickup: "Самовывоз",
+  requestCity: "Город",
+  requestBranch: "Отделение",
+  requestAddress: "Адрес",
+  requestComment: "Комментарий",
+  requestSubmit: "Отправить заявку",
+  requestOptional: "необязательно",
+  requestSent: "Заявка принята",
+  requestSentBody: "Менеджер свяжется с вами в ближайшее время.",
+  requestNumberLabel: "Номер заявки",
+  requestNotAnOrder: "Это заявка, а не заказ. Оплата не проводилась.",
+  errRequired: "Заполните это поле",
+  errInvalid: "Проверьте значение",
+  errTooLong: "Слишком длинно",
+  errEmptyCart: "Корзина пуста",
+  errRateLimited: "Слишком много заявок с этого адреса. Попробуйте через минуту.",
+  errWriteFailed: "Не удалось сохранить заявку. Попробуйте ещё раз или позвоните нам.",
+  requestMailSubject: "Ваша заявка {no}",
+  requestMailGreeting: "Здравствуйте, {name}!",
+  requestMailBody:
+    "Мы получили вашу заявку {no}. Менеджер свяжется с вами, чтобы согласовать наличие и выставить счёт.",
+  requestMailTotal: "Итого ориентировочно",
+  requestMailClosing: "Спасибо, что выбрали нас.",
 };
 
 const DICTIONARIES: Record<Locale, Dictionary> = { uk, en, ru };

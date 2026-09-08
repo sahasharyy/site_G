@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { FLASH_COOKIE, FLASH_HEADER } from "@/lib/cart/flash";
 
 /**
  * Exposes the current path to server components.
@@ -17,7 +18,23 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set("x-pathname", request.nextUrl.pathname);
   headers.set("x-search", request.nextUrl.search);
-  return NextResponse.next({ request: { headers } });
+
+  // The request form's flash — validation errors and what the customer typed —
+  // is read here and removed. It has to happen in the proxy: Next forbids
+  // setting or deleting a cookie while a Server Component renders, so the page
+  // that shows the errors cannot be the thing that clears them. Passing the
+  // value on as a request header and dropping the cookie from the response
+  // gives read-once semantics at the only point where the response can still
+  // be changed.
+  const flash = request.cookies.get(FLASH_COOKIE)?.value;
+  if (flash) headers.set(FLASH_HEADER, flash);
+  // Never let a client-supplied header of this name through: without this, a
+  // request could hand the page its own "errors" to render.
+  else headers.delete(FLASH_HEADER);
+
+  const response = NextResponse.next({ request: { headers } });
+  if (flash) response.cookies.delete(FLASH_COOKIE);
+  return response;
 }
 
 export const config = {

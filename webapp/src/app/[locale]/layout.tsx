@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import "../globals.css";
 import { Footer } from "@/components/footer";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { isLocale, localeAlternates, LOCALES, type Locale } from "@/lib/locale";
+import { dictionary, isLocale, localeAlternates, localePath, LOCALES, type Locale } from "@/lib/locale";
+import { readCart, totalQuantity } from "@/lib/cart/cookie";
 import { siteUrl, SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +43,12 @@ export default async function LocaleLayout(props: {
   // Accept-Language is exactly the redirect CLAUDE.md forbids.
   if (!isLocale(locale)) notFound();
   const l = locale as Locale;
+  const t = dictionary(l);
+
+  // The count is read on the server and rendered into the HTML. A client-side
+  // badge would be one more reason for the storefront to ship JavaScript, and
+  // would show a stale number until it hydrated.
+  const cartCount = totalQuantity(await readCart());
 
   return (
     <html lang={l}>
@@ -52,8 +60,17 @@ export default async function LocaleLayout(props: {
               padding: "10px 24px",
               display: "flex",
               justifyContent: "flex-end",
+              alignItems: "center",
+              gap: 18,
             }}
           >
+            <Link
+              href={localePath(l, "cart")}
+              style={{ fontSize: 13, color: "var(--color-accent)" }}
+            >
+              {t.cart}
+              {cartCount > 0 ? ` (${cartCount})` : ""}
+            </Link>
             <LocaleSwitcher current={l} />
           </div>
           <div style={{ flex: 1 }}>{props.children}</div>

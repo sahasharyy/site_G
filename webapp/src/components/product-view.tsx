@@ -9,6 +9,7 @@
 import Link from "next/link";
 import type { Availability, ProductPageData } from "@/lib/product-page";
 import { dictionary, localePath, INTL_LOCALE, type Locale } from "@/lib/locale";
+import { addToCartAction } from "@/lib/cart/actions";
 
 /**
  * Attribute labels. The values themselves come from the controlled dictionaries
@@ -151,6 +152,42 @@ function AttrTable({ rows, locale }: { rows: { key: string; value: string; unit:
   );
 }
 
+
+/**
+ * Add to cart.
+ *
+ * A `<form>` rather than an onClick handler: CLAUDE.md allows a cart button to
+ * be a client component, but it does not need to be one, and a form keeps the
+ * product page free of JavaScript entirely. `next` carries the customer back to
+ * this page instead of dropping them in the cart, so adding two things in a row
+ * does not mean navigating back twice.
+ */
+function AddToCart({ article, locale }: { article: string; locale: Locale }) {
+  const t = dictionary(locale);
+  return (
+    <form action={addToCartAction} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+      <input type="hidden" name="article" value={article} />
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="next" value={localePath(locale, "cart")} />
+      <label style={{ fontSize: 12 }}>
+        <span style={{ display: "block", marginBottom: 4 }}>{t.quantity}</span>
+        <input
+          type="number"
+          name="qty"
+          min={1}
+          max={999}
+          defaultValue={1}
+          aria-label={t.quantity}
+          style={{ width: 74, padding: "8px 9px", border: "1px solid var(--color-divider)" }}
+        />
+      </label>
+      <button type="submit" className="btn" style={{ padding: "9px 20px", fontSize: 15 }}>
+        {t.addToCart}
+      </button>
+    </form>
+  );
+}
+
 export function ProductView({ product, locale }: { product: ProductPageData; locale: Locale }) {
   const p = product;
   const t = dictionary(locale);
@@ -231,6 +268,8 @@ export function ProductView({ product, locale }: { product: ProductPageData; loc
               {t.indicativePrice}
             </div>
           </div>
+
+          <AddToCart article={p.article} locale={locale} />
 
           {p.description && <p style={{ fontSize: 14, lineHeight: 1.6 }}>{p.description}</p>}
 

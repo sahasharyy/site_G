@@ -38,10 +38,11 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 136 tests — import gateway, pricing, search, URL state
+npm test                    # 164 tests — import gateway, pricing, search, URL state, cart
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
-npm run test:e2e            # 44 tests — the site over HTTP + a real browser with JS off
+npm run check:indexing      # robots/canonical on the running site vs. the policy table
+npm run test:e2e            # 50 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -164,6 +165,62 @@ header set in `src/proxy.ts`, so switching language on a product page lands on
 that product in the other language instead of the home page — without shipping
 JavaScript to every storefront page or putting the links behind hydration.
 
+## Cart and requests
+
+**The site takes no payment and issues no invoice.** A customer fills a cart,
+leaves their contact and invoicing details, and a manager picks the request up
+and works in 1C as they always have. That is a decision, not a gap: automating
+invoicing was the single largest risk in the plan and buys nothing the manager
+does not already do faster by hand.
+
+The cart lives in a cookie — articles and quantities, never prices. There is no
+session row to create, expire or clean up, and no record of an anonymous
+visitor to keep under the personal-data rules. Prices are read fresh on every
+render, so a cart left open across a rate change shows today's figure. The
+cookie is `httpOnly`: nothing in the browser needs to read the cart, and one a
+script cannot touch is one less thing that can be rewritten before a request is
+sent.
+
+**None of it needs JavaScript.** Every control — add, change quantity, remove,
+submit — is a plain `<form>` posting to a Server Action, which React renders as
+an ordinary POST answered with a 303. So the cart works exactly as the
+catalogue does, and a reload after submitting cannot send the request twice.
+`test/e2e/request.test.ts` drives the whole flow with `fetch` and no browser at
+all; if any of it needed a script, none of those requests would work.
+
+A validation failure returns the form filled in, with the mistakes marked. The
+values travel in a short-lived `httpOnly` cookie rather than the query string —
+a name, a phone number and a delivery address do not belong in the address bar,
+the browser history, the referer header, or anyone's access log. The cookie is
+cleared in `src/proxy.ts` rather than by the page: Next forbids writing a cookie
+while a Server Component renders, so a page cannot consume its own flash.
+
+Only the fields the chosen delivery method needs are stored. Someone who types
+a street address and then switches to collection does not leave their home
+address in the database — the minimisation happens at the point of write, not
+by hoping the form was tidy.
+
+Mail goes through Resend, which has an HTTP API, so no SMTP dependency was
+added. With no API key configured every message is written to `var/dev-inbox/`
+as an `.eml` file, which is what makes "the request reached the manager" a
+checkable claim in an environment with no outbound mail. **Delivery never
+decides whether a request is saved**: the database write comes first and a
+failed send is reported, not thrown — a manager can act on a stored request
+whose email bounced, but not on one the site refused because an API was down.
+
+The form is rate-limited to five a minute per address, so the sixth is turned
+away. The address is taken from the **right-hand** end of `x-forwarded-for`,
+counting past our own proxies: the header is a list each proxy appends to, a
+client can send it pre-filled, and taking the left-most entry — the usual advice
+for "the real client IP" — would hand the limiter's key to the caller, who then
+sets a new fake address per request and is never limited.
+
+Every price shown, in the cart and in both emails, carries the notice that it is
+indicative and fixed when the invoice is raised.
+
+Deliberately absent, per the MVP: online payment, delivery costing, promo codes,
+invoice generation.
+
 ## What gets indexed
 
 A faceted catalogue generates an effectively unbounded number of URLs. Letting a
@@ -274,9 +331,9 @@ The data layer is complete and the interface is not. Blocks A and B of
 `docs/agent-tasks.md` are done — PostgreSQL, the schema from the data contract,
 the import gateway with validation, snapshots and rollback, prices with the EUR
 rate and overrides, and the search index — as are C1–C3: category pages, product
-pages, the three locales and the indexing policy. Still outstanding in block C
-is the cart and request form (C5); block D is the admin panel and its security,
-block E the image pipeline, CI and monitoring.
+pages, the three locales, the indexing policy, and the cart and request form —
+so all of blocks A, B and C are complete. Block D is the admin panel and its
+security, block E the image pipeline, CI and monitoring.
 
 Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 
@@ -284,6 +341,7 @@ Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 - `/uk` — home, server-rendered
 - `/uk/catalog`, `/uk/category/<slug>` — server-rendered listings, facets from the index
 - `/uk/product/<slug>` — article, gallery, attributes, price, availability, documents
+- `/uk/cart`, `/uk/request`, `/uk/request/sent` — cart and the request form, both `noindex`
 - `/sitemap/{uk,en,ru}.xml`, `/robots.txt` — one sitemap per locale
 - `/admin` — dashboard: catalogue counts, positions missing from the feed,
   active price overrides, the EUR rate, the last import
@@ -317,6 +375,9 @@ src/lib/settings.ts       the EUR rate and other site settings
 src/lib/db.ts             Prisma client (pg driver adapter)
 src/lib/locale.ts         locales, path prefixes, hreflang, translation fallback
 src/lib/seo/indexing.ts   the indexing policy: robots and canonical per URL shape
+src/lib/cart/            cart cookie, request validation, submission, the two emails
+src/lib/rate-limit.ts    fixed-window limiter for the request form and admin login
+src/lib/mail.ts          Resend over HTTPS, or an .eml dev inbox when unconfigured
 src/proxy.ts              exposes the request path to server components
 src/app/[locale]/         storefront, one root layout per locale
 src/app/(admin)/          admin panel, its own root layout, no locale prefix

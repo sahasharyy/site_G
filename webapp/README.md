@@ -38,11 +38,11 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 164 tests — import gateway, pricing, search, URL state, cart
+npm test                    # 182 tests — import gateway, pricing, search, URL state, cart
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
-npm run test:e2e            # 50 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 61 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -288,11 +288,51 @@ the manager raises.
 DATABASE_URL="postgresql://geberit:geberit@127.0.0.1:5432/geberit?schema=public"
 ADMIN_USERNAME="admin"                   # seeds the initial OWNER account
 ADMIN_PASSWORD="geberit-admin"           # change for anything beyond local demo
-ADMIN_SESSION_SECRET="<random hex>"      # signs the admin session cookie
+ADMIN_SESSION_SECRET="<random hex>"      # required; the app refuses to start without it
 ```
 
 **PostgreSQL only** — SQLite is not a supported target. Both the schema and the
 driver adapter are Postgres-specific.
+
+## Admin security
+
+Four rules, each of which the previous code broke.
+
+**The application does not start without `ADMIN_SESSION_SECRET`.** There is no
+fallback value anywhere — the old `process.env.X || "dev-insecure-secret"` was
+a production secret the day someone forgot the variable, and it was in the
+repository for anyone to read. `src/instrumentation.ts` checks at startup and
+**exits non-zero**. Throwing is not enough: Next logs the error, declines to
+prepare the server, and then leaves the process running and answering 500 to
+everything — which a process manager reads as a healthy service. There is no
+default password either; the seed creates an account only from an explicit
+`ADMIN_PASSWORD`.
+
+**Sessions are rows, so they can be withdrawn.** A signed stateless token
+cannot be: once issued it is valid until it expires, so "log this person out"
+means "wait up to twelve hours". A revoked session stops working on the very
+next request. The cookie carries a random token and nothing else — no user id,
+no role, no expiry — so a role change also applies immediately rather than when
+the token the user is still holding lapses. What is stored is an HMAC of the
+token keyed with the session secret, never the token, so read access to the
+database hands over no working sessions and a dump alone cannot build a lookup
+table. Signing out revokes; changing a password revokes everywhere.
+
+**The guard is in `src/proxy.ts`, not in the routes.** CLAUDE.md requires it,
+and per-route guards fail exactly the way this codebase already showed: a route
+is added, the guard is forgotten, nothing complains. `src/app/api/admin/guard-probe/route.ts`
+is a real route that checks nothing at all, and `test/e2e/admin-security.test.ts`
+asserts a stranger gets 401 from it — so if the guard ever moves back into the
+routes, that test fails. The allow-list of public paths is exact matches, since
+a `startsWith("/admin/login")` would also admit `/admin/login-anything`.
+
+**Ten failed sign-ins from one address and it stops answering.** Only failures
+count and a success clears the counter, so mistyping twice does not put you one
+slip from being locked out. The check runs before the body is parsed or scrypt
+is called, so a caller being refused does not get work done on their behalf. A
+missing account and a wrong password give the same answer, after the same
+work — the route verifies against a throwaway hash when there is no user, so
+absence cannot be timed.
 
 ## Docker
 
@@ -333,7 +373,8 @@ the import gateway with validation, snapshots and rollback, prices with the EUR
 rate and overrides, and the search index — as are C1–C3: category pages, product
 pages, the three locales, the indexing policy, and the cart and request form —
 so all of blocks A, B and C are complete. Block D is the admin panel and its
-security, block E the image pipeline, CI and monitoring.
+security, block E the image pipeline, CI and monitoring. D1 (authentication security)
+is done; D2 and D3 are not.
 
 Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 
@@ -378,6 +419,9 @@ src/lib/seo/indexing.ts   the indexing policy: robots and canonical per URL shap
 src/lib/cart/            cart cookie, request validation, submission, the two emails
 src/lib/rate-limit.ts    fixed-window limiter for the request form and admin login
 src/lib/mail.ts          Resend over HTTPS, or an .eml dev inbox when unconfigured
+src/lib/admin-auth.ts    session secret, tokens, password hashing — no fallbacks
+src/lib/admin-session.ts the server-side session registry: issue, resolve, revoke
+src/instrumentation.ts   startup checks; refuses to boot without the session secret
 src/proxy.ts              exposes the request path to server components
 src/app/[locale]/         storefront, one root layout per locale
 src/app/(admin)/          admin panel, its own root layout, no locale prefix

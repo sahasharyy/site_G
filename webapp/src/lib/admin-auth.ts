@@ -1,7 +1,28 @@
+/**
+ * Admin authentication primitives (D1).
+ *
+ * Two rules from CLAUDE.md, "Інваріанти безпеки", are enforced here rather than
+ * remembered:
+ *
+ *   - **There is no fallback secret.** `ADMIN_SESSION_SECRET` has no default in
+ *     code. A hardcoded development secret is a production secret the day
+ *     someone forgets to set the variable, and it is in the repository for
+ *     anyone to read. `requireSessionSecret()` throws, and `instrumentation.ts`
+ *     calls it at startup so the failure is a refusal to boot rather than a
+ *     surprise on the first login.
+ *   - **There is no default password.** Nothing in this file or the login route
+ *     invents credentials.
+ *
+ * Sessions themselves are a database row (see `src/lib/admin-session.ts`); what
+ * lives here is the cryptography they are built from.
+ */
+
 import { createHmac, scryptSync, randomBytes, timingSafeEqual } from "crypto";
 
 export const ADMIN_COOKIE = "geberit_admin";
-const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+
+/** Twelve hours: a working day, after which signing in again is not a hardship. */
+export const SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 
 export type AdminRole = "OWNER" | "EDITOR";
 
@@ -10,41 +31,46 @@ export interface AdminSession {
   role: AdminRole;
 }
 
-function secret(): string {
-  return process.env.ADMIN_SESSION_SECRET || "dev-insecure-secret-change-me";
-}
-
-function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("hex");
-}
-
-/** Create a signed session token: `<base64url(payload)>.<hmac>`. */
-export function createSessionToken(session: AdminSession): string {
-  const body = { ...session, exp: Date.now() + SESSION_TTL_MS };
-  const payload = Buffer.from(JSON.stringify(body)).toString("base64url");
-  return `${payload}.${sign(payload)}`;
-}
-
-/** Verify a session token and return its payload, or null if invalid/expired. */
-export function readSessionToken(token: string | undefined | null): AdminSession | null {
-  if (!token) return null;
-  const dot = token.lastIndexOf(".");
-  if (dot < 0) return null;
-  const payload = token.slice(0, dot);
-  const mac = token.slice(dot + 1);
-  const expected = sign(payload);
-  const macBuf = Buffer.from(mac);
-  const expectedBuf = Buffer.from(expected);
-  if (macBuf.length !== expectedBuf.length) return null;
-  if (!timingSafeEqual(macBuf, expectedBuf)) return null;
-  try {
-    const body = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (typeof body.exp !== "number" || Date.now() > body.exp) return null;
-    if (typeof body.uid !== "number" || (body.role !== "OWNER" && body.role !== "EDITOR")) return null;
-    return { uid: body.uid, role: body.role };
-  } catch {
-    return null;
+/**
+ * The signing secret, or a refusal.
+ *
+ * Deliberately not `process.env.X || "something"`. The `||` is what turns a
+ * missing variable into a silently insecure deployment, and it is exactly what
+ * this project's brief forbids.
+ */
+export function requireSessionSecret(): string {
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (!secret || secret.trim() === "") {
+    throw new Error(
+      "ADMIN_SESSION_SECRET is not set. The admin panel cannot run without it, " +
+        "and there is deliberately no fallback value in the code. Generate one with:\n" +
+        '  node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
+    );
   }
+  return secret;
+}
+
+/**
+ * A new session token: 32 random bytes, which is the entire secret.
+ *
+ * The token carries no claims at all — not the user id, not the role, not an
+ * expiry. Everything about a session is read from its row, so changing a role
+ * or withdrawing a session takes effect on the next request instead of when the
+ * last issued token happens to lapse.
+ */
+export function newSessionToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/**
+ * What gets stored for a token: an HMAC of it, keyed with the session secret.
+ *
+ * Not the token, so that read access to the database does not hand over working
+ * sessions; and keyed rather than a plain hash, so that a database dump on its
+ * own is not enough to build a lookup table either.
+ */
+export function hashSessionToken(token: string): string {
+  return createHmac("sha256", requireSessionSecret()).update(token).digest("hex");
 }
 
 /** scrypt password hash, stored as `salt:hash` (both hex). */

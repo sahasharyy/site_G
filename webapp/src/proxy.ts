@@ -1,36 +1,87 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { FLASH_COOKIE, FLASH_HEADER } from "@/lib/cart/flash";
+import { ADMIN_SESSION_HEADER } from "@/lib/admin-headers";
+import { ADMIN_COOKIE } from "@/lib/admin-auth";
+import { readSession } from "@/lib/admin-session";
+import { prisma } from "@/lib/db";
 
 /**
- * Exposes the current path to server components.
+ * Runs before every request.
  *
- * A server component cannot read the pathname, and the language switcher needs
- * it: switching from a product page must land on that product page in the other
- * language, not on the home page. The alternative — a client component using
- * usePathname — would ship JavaScript to every storefront page for a set of
- * links, and would put the switcher's correctness behind hydration.
+ * Two jobs: exposing the current path to server components, and **guarding the
+ * admin panel**.
  *
- * This proxy does **not** look at Accept-Language or geolocation and does not
- * redirect. The language is decided by the path prefix and nothing else
- * (CLAUDE.md, "Інваріанти мов").
+ * The guard lives here rather than in each route because CLAUDE.md requires it
+ * ("Захист /admin і /api/admin реалізується в middleware, а не поточково в
+ * маршрутах. Новий маршрут має бути захищений за замовчуванням"), and because
+ * per-route guards fail the way this codebase already demonstrated: a route is
+ * added, the guard is forgotten, and nothing complains. Here the default for a
+ * new path under /admin or /api/admin is closed, and opening one is a
+ * deliberate edit to the list below.
+ *
+ * The session is resolved against the database, not merely verified as a
+ * signature, so a **revoked session stops working on the very next request**
+ * rather than when its token would have expired.
  */
-export function proxy(request: NextRequest) {
+
+/**
+ * The only paths under the guarded prefixes that an anonymous caller may reach.
+ *
+ * Deliberately exact matches, not prefixes: `startsWith("/admin/login")` would
+ * also admit `/admin/login-something-else`, which is the sort of near-miss that
+ * makes an allow-list worthless.
+ */
+const PUBLIC_ADMIN_PATHS = new Set(["/admin/login", "/api/admin/login"]);
+
+function isGuarded(pathname: string): boolean {
+  if (PUBLIC_ADMIN_PATHS.has(pathname)) return false;
+  return (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/api/admin" ||
+    pathname.startsWith("/api/admin/")
+  );
+}
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
   const headers = new Headers(request.headers);
-  headers.set("x-pathname", request.nextUrl.pathname);
+  headers.set("x-pathname", pathname);
   headers.set("x-search", request.nextUrl.search);
+
+  // Never let a client supply either of the headers this proxy sets: without
+  // these deletions a request could simply announce its own admin session.
+  headers.delete(ADMIN_SESSION_HEADER);
+  headers.delete(FLASH_HEADER);
 
   // The request form's flash — validation errors and what the customer typed —
   // is read here and removed. It has to happen in the proxy: Next forbids
   // setting or deleting a cookie while a Server Component renders, so the page
-  // that shows the errors cannot be the thing that clears them. Passing the
-  // value on as a request header and dropping the cookie from the response
-  // gives read-once semantics at the only point where the response can still
-  // be changed.
+  // that shows the errors cannot be the thing that clears them.
   const flash = request.cookies.get(FLASH_COOKIE)?.value;
   if (flash) headers.set(FLASH_HEADER, flash);
-  // Never let a client-supplied header of this name through: without this, a
-  // request could hand the page its own "errors" to render.
-  else headers.delete(FLASH_HEADER);
+
+  if (isGuarded(pathname)) {
+    const session = await readSession(prisma, request.cookies.get(ADMIN_COOKIE)?.value);
+
+    if (!session) {
+      // An API answers 401 and a page redirects to the login form. Sending JSON
+      // to a browser navigation, or HTML to a fetch, is unhelpful in both
+      // directions.
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+      }
+      const login = new URL("/admin/login", request.url);
+      // Where they were headed, so signing in resumes it rather than dumping
+      // them on the dashboard. Only the path — never an absolute URL, which
+      // would make this an open redirect.
+      login.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+      return NextResponse.redirect(login);
+    }
+
+    // Pass the validated session on so pages need not look it up again.
+    headers.set(ADMIN_SESSION_HEADER, JSON.stringify(session));
+  }
 
   const response = NextResponse.next({ request: { headers } });
   if (flash) response.cookies.delete(FLASH_COOKIE);

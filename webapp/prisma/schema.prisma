@@ -534,4 +534,40 @@ model AdminUser {
   passwordHash String
   role         AdminRole @default(EDITOR)
   createdAt    DateTime  @default(now())
+
+  sessions AdminSession[]
+}
+
+/// An admin session, held server-side so it can be **revoked** (D1).
+///
+/// A signed stateless token cannot be withdrawn: once issued it is valid until
+/// it expires, so a compromised laptop or a departing employee stays logged in
+/// for as long as the clock says. Keeping the session here means logging it out
+/// is a row update, and the effect is immediate on the next request.
+///
+/// `tokenHash` is an HMAC of the cookie's token keyed with ADMIN_SESSION_SECRET,
+/// never the token itself. Reading this table therefore does not hand anyone a
+/// working session, and the pepper means a database dump alone is not enough to
+/// forge one either.
+model AdminSession {
+  /// HMAC-SHA256 of the token the cookie carries. The primary key, so
+  /// validating a session is a single indexed lookup.
+  tokenHash String   @id
+  userId    Int
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  /// Set when the session is withdrawn. Kept rather than deleted so that "who
+  /// was signed in, and until when" stays answerable after the fact.
+  revokedAt DateTime?
+
+  /// Refreshed on use, so an idle session can be told from a live one.
+  lastSeenAt DateTime @default(now())
+  /// Recorded to make a session list legible to the person reviewing it.
+  userAgent  String?
+  ip         String?
+
+  @@index([userId])
+  @@index([expiresAt])
 }

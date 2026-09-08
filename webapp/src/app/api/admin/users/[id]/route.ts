@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-guard";
 import { hashPassword, type AdminRole } from "@/lib/admin-auth";
+import { revokeAllSessions } from "@/lib/admin-session";
 
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const session = await getAdminSession();
@@ -40,6 +41,14 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
   }
 
   const updated = await prisma.adminUser.update({ where: { id: userId }, data });
+
+  // A password change signs the account out everywhere. Otherwise changing it
+  // does nothing about whoever prompted the change — they are still holding a
+  // working session, which is the one situation a password change exists for.
+  // A role change needs no revocation: the role is read from the row on every
+  // request, so a demotion already applies immediately.
+  if (data.passwordHash) await revokeAllSessions(prisma, userId);
+
   return NextResponse.json({ user: { id: updated.id, username: updated.username, role: updated.role, createdAt: updated.createdAt.toISOString() } });
 }
 
@@ -61,6 +70,8 @@ export async function DELETE(_request: Request, ctx: { params: Promise<{ id: str
     if (owners <= 1) return NextResponse.json({ error: "There must be at least one owner" }, { status: 400 });
   }
 
+  // Sessions cascade with the user, so a deleted account's sessions cease to
+  // resolve on the next request rather than lingering until they expire.
   await prisma.adminUser.delete({ where: { id: userId } });
   return NextResponse.json({ ok: true });
 }

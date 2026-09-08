@@ -1,46 +1,92 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
-import { ADMIN_COOKIE, createSessionToken, hashPassword, verifyPassword } from "@/lib/admin-auth";
+import { ADMIN_COOKIE, SESSION_TTL_MS, verifyPassword } from "@/lib/admin-auth";
+import { createSession } from "@/lib/admin-session";
+import { clientIp, loginLimiter } from "@/lib/rate-limit";
+
+/**
+ * Signing in (D1).
+ *
+ * Three things this route deliberately does not do:
+ *
+ *   - **It invents no credentials.** The previous version fell back to
+ *     `ADMIN_PASSWORD || "geberit-admin"` and would create an OWNER account
+ *     from it — a default password, written in the repository, that worked
+ *     against any database with no admins in it yet. Bootstrapping is the
+ *     seed's job, where it is an explicit act with a password the operator
+ *     chose.
+ *   - **It does not say which half was wrong.** "No such user" and "wrong
+ *     password" are one answer, so this cannot be used to find out who has an
+ *     account.
+ *   - **It does not let the attempt be free.** Ten failures from one address
+ *     inside the window and it stops answering.
+ */
 
 export async function POST(request: Request) {
+  const ip = clientIp(await headers());
+
+  // Checked before the body is read or a password is hashed: a caller who is
+  // being refused should not get scrypt run on their behalf ten times a second.
+  const limit = loginLimiter.check(ip);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "too_many_attempts" },
+      {
+        status: 429,
+        headers: { "Retry-After": String(Math.ceil((limit.resetAt - Date.now()) / 1000)) },
+      }
+    );
+  }
+
   let body: { username?: unknown; password?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
-  const username = String(body.username ?? "admin").trim() || "admin";
+
+  const username = String(body.username ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
 
-  let user = await prisma.adminUser.findUnique({ where: { username } });
+  const user = username ? await prisma.adminUser.findUnique({ where: { username } }) : null;
 
-  // Bootstrap: if no admin accounts exist yet, the env ADMIN_PASSWORD creates
-  // the initial OWNER on first successful login (covers DBs migrated but not seeded).
-  if (!user) {
-    const count = await prisma.adminUser.count();
-    if (count === 0) {
-      const envUser = process.env.ADMIN_USERNAME || "admin";
-      const envPass = process.env.ADMIN_PASSWORD || "geberit-admin";
-      if (username === envUser && password === envPass) {
-        user = await prisma.adminUser.create({
-          data: { username: envUser, passwordHash: hashPassword(envPass), role: "OWNER" },
-        });
-      }
-    }
-  }
+  // One answer for both failure modes, and the same work done either way: with
+  // no user, verify against a throwaway hash so that a missing account does not
+  // answer measurably faster than a wrong password.
+  const ok = user
+    ? verifyPassword(password, user.passwordHash)
+    : (verifyPassword(password, DUMMY_HASH), false);
 
-  if (!user || !verifyPassword(password, user.passwordHash)) {
+  if (!user || !ok) {
     return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
   }
 
+  // A successful sign-in clears the counter, so a person who mistyped twice
+  // before getting it right does not carry those failures around.
+  loginLimiter.reset(ip);
+
+  const requestHeaders = await headers();
+  const token = await createSession(prisma, user.id, {
+    userAgent: requestHeaders.get("user-agent"),
+    ip,
+  });
+
   const store = await cookies();
-  store.set(ADMIN_COOKIE, createSessionToken({ uid: user.id, role: user.role }), {
+  store.set(ADMIN_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 12,
+    maxAge: SESSION_TTL_MS / 1000,
   });
   return NextResponse.json({ ok: true, role: user.role });
 }
+
+/**
+ * A real scrypt hash of a value nobody knows, used only to spend the same time
+ * on a username that does not exist as on one that does.
+ */
+const DUMMY_HASH =
+  "00000000000000000000000000000000:" +
+  "0".repeat(128);

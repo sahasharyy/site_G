@@ -1,0 +1,264 @@
+/**
+ * Admin security over HTTP (D1) — the four checks the brief names.
+ *
+ *   1. a new route under /api/admin with no guard of its own is still closed;
+ *   2. a revoked session stops working immediately;
+ *   3. ten failed sign-ins from one address and it stops answering;
+ *   4. the server refuses to start without ADMIN_SESSION_SECRET.
+ *
+ * The fourth spawns a server of its own on another port, because the only
+ * honest way to check "it does not start" is to try to start it.
+ */
+
+import { test, describe, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createServer } from "node:net";
+import { readFile, writeFile } from "node:fs/promises";
+import { PrismaClient } from "../../src/generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { revokeAllSessions } from "../../src/lib/admin-session";
+
+const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+const USERNAME = (process.env.ADMIN_USERNAME ?? "admin").toLowerCase();
+const PASSWORD = process.env.ADMIN_PASSWORD ?? "";
+
+let prisma: PrismaClient;
+
+before(async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, "DATABASE_URL is required");
+  assert.ok(PASSWORD, "ADMIN_PASSWORD is required to sign in during this suite");
+  prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+});
+
+after(async () => {
+  await prisma?.$disconnect();
+});
+
+/** Sign in and return the session cookie, from a distinct address each time. */
+async function signIn(ip: string): Promise<string> {
+  const res = await fetch(`${BASE}/api/admin/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": ip },
+    body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    redirect: "manual",
+  });
+  assert.equal(res.status, 200, `sign-in failed: ${await res.text()}`);
+  const cookie = res.headers
+    .getSetCookie()
+    .find((c) => c.startsWith("geberit_admin="))
+    ?.split(";")[0];
+  assert.ok(cookie, "no session cookie was set");
+  return cookie;
+}
+
+const randomIp = (prefix: string) => `${prefix}.${Math.floor(Math.random() * 250) + 1}`;
+
+
+/** Ask the OS for a port nobody is using. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => (port ? resolve(port) : reject(new Error("no port"))));
+    });
+  });
+}
+
+describe("the admin panel is closed by default", () => {
+  test("pages redirect to the login form, APIs answer 401", async () => {
+    for (const path of ["/admin", "/admin/users"]) {
+      const res = await fetch(`${BASE}${path}`, { redirect: "manual" });
+      assert.ok(
+        res.status === 307 || res.status === 302,
+        `${path} should redirect when signed out, got ${res.status}`
+      );
+      assert.match(res.headers.get("location") ?? "", /\/admin\/login/);
+    }
+    for (const path of ["/api/admin/users"]) {
+      const res = await fetch(`${BASE}${path}`, { redirect: "manual" });
+      assert.equal(res.status, 401, `${path} should be 401 when signed out`);
+    }
+  });
+
+  test("a new route with no guard of its own is protected anyway", async () => {
+    // src/app/api/admin/guard-probe/route.ts checks nothing at all. If the
+    // guard ever moves back into the individual routes, this starts answering.
+    const anonymous = await fetch(`${BASE}/api/admin/guard-probe`, { redirect: "manual" });
+    assert.equal(anonymous.status, 401, "an unguarded admin route answered a stranger");
+
+    const cookie = await signIn(randomIp("10.20.1"));
+    const authorised = await fetch(`${BASE}/api/admin/guard-probe`, { headers: { cookie } });
+    assert.equal(authorised.status, 200, "the probe route should exist and be reachable when signed in");
+    assert.deepEqual(await authorised.json(), { reached: true });
+  });
+
+  test("the login form itself stays reachable, or nobody could ever sign in", async () => {
+    const res = await fetch(`${BASE}/admin/login`, { redirect: "manual" });
+    assert.equal(res.status, 200);
+  });
+
+  test("a near-miss on the allow-list is not admitted", async () => {
+    // The allow-list is exact matches, so this must not slip through on a
+    // prefix comparison.
+    const res = await fetch(`${BASE}/admin/login-not-really`, { redirect: "manual" });
+    assert.ok(res.status !== 200, `unexpected 200 for a near-miss path`);
+  });
+
+  test("a client cannot announce its own session with a header", async () => {
+    const res = await fetch(`${BASE}/api/admin/guard-probe`, {
+      headers: { "x-admin-session": JSON.stringify({ uid: 1, role: "OWNER" }) },
+      redirect: "manual",
+    });
+    assert.equal(res.status, 401, "a forged session header was accepted");
+  });
+});
+
+describe("a revoked session stops working immediately", () => {
+  test("200 before, 401 after, with no restart in between", async () => {
+    const cookie = await signIn(randomIp("10.20.2"));
+
+    const before = await fetch(`${BASE}/api/admin/guard-probe`, { headers: { cookie } });
+    assert.equal(before.status, 200);
+
+    const user = await prisma.adminUser.findUniqueOrThrow({ where: { username: USERNAME } });
+    await revokeAllSessions(prisma, user.id);
+
+    const after = await fetch(`${BASE}/api/admin/guard-probe`, { headers: { cookie } });
+    assert.equal(after.status, 401, "a revoked session was still accepted");
+
+    const page = await fetch(`${BASE}/admin`, { headers: { cookie }, redirect: "manual" });
+    assert.ok(page.status === 307 || page.status === 302, "a revoked session still opened a page");
+  });
+
+  test("signing out revokes the session rather than only dropping the cookie", async () => {
+    const cookie = await signIn(randomIp("10.20.3"));
+    const out = await fetch(`${BASE}/api/admin/logout`, { method: "POST", headers: { cookie } });
+    assert.equal(out.status, 200);
+
+    // The same token, replayed by someone who had copied it, must be dead.
+    const replay = await fetch(`${BASE}/api/admin/guard-probe`, { headers: { cookie } });
+    assert.equal(replay.status, 401, "the token still worked after signing out");
+  });
+});
+
+describe("sign-in cannot be brute-forced for free", () => {
+  test("ten failures from one address, and the eleventh is refused", async () => {
+    const ip = randomIp("10.21.9");
+    const attempt = (password: string) =>
+      fetch(`${BASE}/api/admin/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: JSON.stringify({ username: USERNAME, password }),
+        redirect: "manual",
+      });
+
+    for (let i = 1; i <= 10; i++) {
+      const res = await attempt("definitely-not-the-password");
+      assert.equal(res.status, 401, `attempt ${i} should be a plain rejection`);
+    }
+
+    const eleventh = await attempt("definitely-not-the-password");
+    assert.equal(eleventh.status, 429, "the eleventh attempt was not refused");
+    assert.ok(eleventh.headers.get("retry-after"), "a 429 should say when to come back");
+
+    // Even the right password is refused while the block stands — otherwise the
+    // limit is no obstacle to someone who is guessing.
+    const correct = await attempt(PASSWORD);
+    assert.equal(correct.status, 429, "the block was bypassed by guessing correctly");
+  });
+
+  test("one address being blocked does not lock anybody else out", async () => {
+    const blocked = randomIp("10.22.9");
+    for (let i = 0; i < 11; i++) {
+      await fetch(`${BASE}/api/admin/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": blocked },
+        body: JSON.stringify({ username: USERNAME, password: "wrong" }),
+      });
+    }
+    // A colleague elsewhere signs in perfectly normally.
+    const cookie = await signIn(randomIp("10.23.9"));
+    assert.ok(cookie);
+  });
+
+  test("the answer does not say whether the account exists", async () => {
+    const ask = (username: string) =>
+      fetch(`${BASE}/api/admin/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": randomIp("10.24.9") },
+        body: JSON.stringify({ username, password: "wrong" }),
+      });
+
+    const known = await ask(USERNAME);
+    const unknown = await ask("definitely-no-such-person");
+    assert.equal(known.status, unknown.status);
+    assert.deepEqual(await known.json(), await unknown.json());
+  });
+});
+
+describe("the server will not start without a session secret", () => {
+  test("it exits non-zero and says which variable is missing", async () => {
+    // `next start` reads .env from disk regardless of the process environment,
+    // so the variable has to be absent from the file for this to mean anything.
+    // An earlier version of this check passed while the secret was still being
+    // loaded from .env behind its back.
+    const envPath = ".env";
+    const original = await readFile(envPath, "utf8");
+    const without = original
+      .split("\n")
+      .filter((line) => !line.startsWith("ADMIN_SESSION_SECRET"))
+      .join("\n");
+
+    try {
+      await writeFile(envPath, without, "utf8");
+
+      // The variable must also be absent from the environment this process
+      // hands the child. `execFile` inherits `process.env` by default, and the
+      // test runner has already loaded .env into it — so without this the child
+      // received the secret anyway and the check silently passed on nothing.
+      const childEnv = { ...process.env };
+      delete childEnv.ADMIN_SESSION_SECRET;
+
+      // A free port chosen at run time. A fixed one is a trap here: `next start`
+      // leaves a detached child holding the port when its parent is killed, so
+      // a previous run of this very test can make the next one fail to bind and
+      // look like a pass.
+      const port = await freePort();
+
+      const result = await new Promise<{ code: number | null; output: string }>((resolve) => {
+        const child = execFile(
+          "npx",
+          ["next", "start", "-p", String(port)],
+          { timeout: 60_000, env: childEnv },
+          (error, stdout, stderr) => {
+            resolve({
+              code: (error as NodeJS.ErrnoException & { code?: number })?.code ?? 0,
+              output: `${stdout}\n${stderr}`,
+            });
+          }
+        );
+        child.on("error", () => resolve({ code: -1, output: "spawn failed" }));
+      });
+
+      assert.ok(
+        !/EADDRINUSE/.test(result.output),
+        "port 3199 was busy, so this checked nothing — rerun with it free"
+      );
+      assert.notEqual(result.code, 0, "the server started without a session secret");
+      assert.match(
+        result.output,
+        /ADMIN_SESSION_SECRET is not set/,
+        "the failure did not name the missing variable"
+      );
+      // Not merely a stack trace: the message has to tell an operator what to do.
+      assert.match(result.output, /randomBytes/, "the message should say how to generate one");
+    } finally {
+      await writeFile(envPath, original, "utf8");
+    }
+  });
+});

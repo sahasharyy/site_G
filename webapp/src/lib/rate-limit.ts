@@ -86,6 +86,18 @@ export class RateLimiter {
 export const requestFormLimiter = new RateLimiter({ limit: 5, windowMs: 60_000 });
 
 /**
+ * Ten failed sign-ins, then the address is refused (D1).
+ *
+ * Only **failures** are counted, and a success clears the counter, so someone
+ * who mistypes their password twice and then gets it right is not one slip away
+ * from being locked out of their own admin panel. The window is fifteen minutes
+ * rather than one: a minute is no obstacle at all to a script, and a person who
+ * has genuinely forgotten their password is not helped by retrying in sixty
+ * seconds either.
+ */
+export const loginLimiter = new RateLimiter({ limit: 10, windowMs: 15 * 60_000 });
+
+/**
  * How many reverse proxies of our own sit in front of the app.
  *
  * This matters more than it looks. `x-forwarded-for` is a list that each proxy

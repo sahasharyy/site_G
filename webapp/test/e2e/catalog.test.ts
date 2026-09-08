@@ -39,7 +39,7 @@ function activeFacets(h: string): number | null {
 
 /** The result count the page shows. */
 function found(h: string): number | null {
-  const m = text(h).match(/Знайдено:\s*(\d+)/);
+  const m = text(h).match(/Знайдено\s*:\s*(\d+)/);
   return m ? Number(m[1]) : null;
 }
 
@@ -60,23 +60,23 @@ before(async () => {
 
 describe("the catalogue renders on the server", () => {
   test("a plain request returns products in the HTML, not an empty shell", async () => {
-    const h = await html("/catalog");
+    const h = await html("/uk/catalog");
     const t = text(h);
     assert.ok(/Geberit/.test(t), "no product names in the markup");
-    assert.ok(/Знайдено: \d+/.test(t), "no result count");
+    assert.ok(/Знайдено\s*:\s*\d+/.test(t), "no result count");
     assert.match(t, /₴/, "prices should be rendered as hryvnia");
     // A crawler sees the goods without running a line of JavaScript.
     assert.ok(h.includes("115."), "no articles in the markup");
   });
 
   test("facet links are real hrefs carrying the whole state", async () => {
-    const h = await html("/catalog?cat=%D0%A2%D0%BE%D0%B2%D0%B0%D1%80%D0%B8");
-    assert.ok(/href="\/catalog\?[^"]*cat=/.test(h), "facet links must carry the category");
+    const h = await html("/uk/catalog?cat=%D0%A2%D0%BE%D0%B2%D0%B0%D1%80%D0%B8");
+    assert.ok(/href="\/uk\/catalog\?[^"]*cat=/.test(h), "facet links must carry the category");
   });
 });
 
 describe("changing the sort keeps the filters — the failure this project exists to fix", () => {
-  const withFacets = "/catalog?color=%D0%B1%D1%96%D0%BB%D0%B8%D0%B9&material=%D0%BF%D0%BB%D0%B0%D1%81%D1%82%D0%B8%D0%BA";
+  const withFacets = "/uk/catalog?color=%D0%B1%D1%96%D0%BB%D0%B8%D0%B9&material=%D0%BF%D0%BB%D0%B0%D1%81%D1%82%D0%B8%D0%BA";
 
   test("two facets applied are reflected in the page", async () => {
     const h = await html(withFacets);
@@ -85,7 +85,7 @@ describe("changing the sort keeps the filters — the failure this project exist
 
   test("the sort links keep both facets", async () => {
     const h = await html(withFacets);
-    const sortLinks = [...h.matchAll(/href="(\/catalog\?[^"]*sort=[^"]*)"/g)].map((m) => m[1]);
+    const sortLinks = [...h.matchAll(/href="(\/uk\/catalog\?[^"]*sort=[^"]*)"/g)].map((m) => m[1]);
     assert.ok(sortLinks.length >= 3, `expected sort links, found ${sortLinks.length}`);
     for (const href of sortLinks) {
       assert.ok(href.includes("color="), `sort link dropped the colour facet: ${href}`);
@@ -95,7 +95,7 @@ describe("changing the sort keeps the filters — the failure this project exist
 
   test("following a sort link keeps the facets on the next page too", async () => {
     const h = await html(withFacets);
-    const href = [...h.matchAll(/href="(\/catalog\?[^"]*sort=price_asc[^"]*)"/g)][0]?.[1];
+    const href = [...h.matchAll(/href="(\/uk\/catalog\?[^"]*sort=price_asc[^"]*)"/g)][0]?.[1];
     assert.ok(href, "no price-ascending sort link");
     const sorted = await html(href.replace(/&amp;/g, "&"));
     assert.equal(activeFacets(sorted), 2, "the facets did not survive the sort change");
@@ -117,8 +117,8 @@ describe("changing the sort keeps the filters — the failure this project exist
 
 describe("paging keeps the state", () => {
   test("page links carry the filters and the sort", async () => {
-    const h = await html("/catalog?sort=price_asc");
-    const pageLinks = [...h.matchAll(/href="(\/catalog\?[^"]*page=\d+[^"]*)"/g)].map((m) => m[1]);
+    const h = await html("/uk/catalog?sort=price_asc");
+    const pageLinks = [...h.matchAll(/href="(\/uk\/catalog\?[^"]*page=\d+[^"]*)"/g)].map((m) => m[1]);
     for (const href of pageLinks) {
       assert.ok(href.includes("sort=price_asc"), `page link dropped the sort order: ${href}`);
     }
@@ -135,22 +135,22 @@ describe("the catalogue ships no JavaScript of its own", () => {
     // loads is the framework baseline. The catalogue — facets, sorting,
     // pagination, the lot — must not add to it, because every one of those
     // controls is a link.
-    const baseline = scripts(await html("/"));
-    const catalogue = scripts(await html("/catalog"));
+    const baseline = scripts(await html("/uk"));
+    const catalogue = scripts(await html("/uk/catalog"));
     const extra = catalogue.filter((s) => !baseline.includes(s));
     assert.deepEqual(extra, [], `the catalogue pulled its own client chunks: ${extra.join(", ")}`);
   });
 
   test("a category page is the same", async () => {
-    const baseline = scripts(await html("/"));
-    const category = scripts(await html("/catalog?cat=x"));
+    const baseline = scripts(await html("/uk"));
+    const category = scripts(await html("/uk/catalog?cat=x"));
     assert.deepEqual(category.filter((s) => !baseline.includes(s)), []);
   });
 });
 
 describe("no client-side filtering", () => {
   test("the catalogue ships no filter state to the browser", async () => {
-    const h = await html("/catalog");
+    const h = await html("/uk/catalog");
     // The whole catalogue must not be embedded in the payload. 28 positions is
     // small; 4 000 would be the failure. Guard the shape, not the size: the
     // page should not contain a serialised product array.

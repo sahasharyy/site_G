@@ -6,6 +6,8 @@ import { searchClient, parseCatalogState, toSearchQuery, searchProducts } from "
 import type { RawSearchParams } from "@/lib/search";
 import { categoryBySlug, categoryTree } from "@/lib/catalog-tree";
 import { CatalogResults, CategoryNav, Breadcrumb } from "@/components/catalog-view";
+import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
+import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -21,27 +23,36 @@ export const dynamic = "force-dynamic";
 
 const PER_PAGE = 24;
 
-export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await props.params;
-  const category = await categoryBySlug(slug);
-  if (!category) return { title: "Категорію не знайдено" };
+export async function generateMetadata(props: {
+  params: Promise<{ locale: string; slug: string }>;
+}): Promise<Metadata> {
+  const { locale, slug } = await props.params;
+  if (!isLocale(locale)) return {};
+  const category = await categoryBySlug(slug, locale);
+  if (!category) return { title: "404" };
   return {
     title: category.nameUk,
-    description: `${category.nameUk} — сантехнічні системи Geberit.`,
+    alternates: {
+      canonical: `${siteUrl()}${localePath(locale, `category/${slug}`)}`,
+      languages: localeAlternates(`category/${slug}`, siteUrl()),
+    },
   };
 }
 
 export default async function CategoryPage(props: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
   searchParams: Promise<RawSearchParams>;
 }) {
-  const [{ slug }, rawParams] = await Promise.all([props.params, props.searchParams]);
+  const [{ locale, slug }, rawParams] = await Promise.all([props.params, props.searchParams]);
+  if (!isLocale(locale)) notFound();
+  const l = locale as Locale;
+  const t = dictionary(l);
 
-  const category = await categoryBySlug(slug);
+  const category = await categoryBySlug(slug, l);
   if (!category) notFound();
 
   const state = parseCatalogState(rawParams);
-  const basePath = `/category/${category.slug}`;
+  const basePath = localePath(l, `category/${category.slug}`);
 
   const [outcome, rate, tree] = await Promise.all([
     searchProducts(
@@ -51,25 +62,25 @@ export default async function CategoryPage(props: {
       toSearchQuery(state, PER_PAGE, { categoryPath: undefined, categoryPathPrefix: category.path })
     ),
     getEurRate(prisma),
-    categoryTree(),
+    categoryTree(l),
   ]);
 
   return (
     <main style={{ maxWidth: 1240, margin: "0 auto", padding: "40px 24px" }}>
-      <Breadcrumb trail={category.trail} current={category.nameUk} />
+      <Breadcrumb trail={category.trail} current={category.nameUk} locale={l} />
       <h1 style={{ font: "600 30px/1.1 var(--font-heading)", letterSpacing: ".02em", marginBottom: 6 }}>
         {category.nameUk}
       </h1>
       <p style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 55%,transparent)", marginBottom: 28 }}>
-        Ціни орієнтовні і фіксуються в момент виставлення рахунку.
+        {t.indicativePrice}
       </p>
 
       <div style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ width: 240, flex: "none" }}>
-          <CategoryNav tree={tree} activeSlug={category.slug} />
+          <CategoryNav tree={tree} activeSlug={category.slug} locale={l} />
         </div>
         <div style={{ flex: 1, minWidth: 320 }}>
-          <CatalogResults state={state} outcome={outcome} rate={Number(rate)} basePath={basePath} />
+          <CatalogResults state={state} outcome={outcome} rate={Number(rate)} basePath={basePath} locale={l} />
         </div>
       </div>
     </main>

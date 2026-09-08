@@ -8,17 +8,26 @@
 
 import Link from "next/link";
 import type { Availability, ProductPageData } from "@/lib/product-page";
+import { dictionary, localePath, INTL_LOCALE, type Locale } from "@/lib/locale";
 
-const ATTR_LABELS: Record<string, string> = {
-  color: "Колір",
-  material: "Матеріал",
-  mounting_type: "Тип монтажу",
-  actuation_type: "Привід",
-  width: "Ширина",
-  height: "Висота",
-  depth: "Глибина",
-  flush_volume: "Об'єм змиву",
-  weight: "Вага",
+/**
+ * Attribute labels. The values themselves come from the controlled dictionaries
+ * and are Ukrainian in the feed; translating those is editorial work (Ф4), so
+ * only the row labels are localised here rather than pretending otherwise.
+ */
+const ATTR_LABELS: Record<Locale, Record<string, string>> = {
+  uk: {
+    color: "Колір", material: "Матеріал", mounting_type: "Тип монтажу", actuation_type: "Привід",
+    width: "Ширина", height: "Висота", depth: "Глибина", flush_volume: "Об'єм змиву", weight: "Вага",
+  },
+  en: {
+    color: "Colour", material: "Material", mounting_type: "Mounting", actuation_type: "Actuation",
+    width: "Width", height: "Height", depth: "Depth", flush_volume: "Flush volume", weight: "Weight",
+  },
+  ru: {
+    color: "Цвет", material: "Материал", mounting_type: "Тип монтажа", actuation_type: "Привод",
+    width: "Ширина", height: "Высота", depth: "Глубина", flush_volume: "Объём смыва", weight: "Вес",
+  },
 };
 
 const UNIT_LABELS: Record<string, string> = {
@@ -28,10 +37,16 @@ const UNIT_LABELS: Record<string, string> = {
   PACK: "упак",
 };
 
-const DOC_LABELS: Record<string, string> = { MANUAL: "Інструкція", DATASHEET: "Технічний паспорт" };
+const DOC_LABELS: Record<Locale, Record<string, string>> = {
+  uk: { MANUAL: "Інструкція", DATASHEET: "Технічний паспорт" },
+  en: { MANUAL: "Manual", DATASHEET: "Datasheet" },
+  ru: { MANUAL: "Инструкция", DATASHEET: "Технический паспорт" },
+};
 
-const money = (n: number) => new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 0 }).format(Math.round(n));
-const day = (d: Date) => new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" }).format(d);
+const money = (n: number, locale: Locale) =>
+  new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: 0 }).format(Math.round(n));
+const day = (d: Date, locale: Locale) =>
+  new Intl.DateTimeFormat(INTL_LOCALE[locale], { day: "numeric", month: "long" }).format(d);
 
 const label = {
   font: "600 11px/1 var(--font-heading)",
@@ -51,17 +66,24 @@ function Corners() {
   );
 }
 
-export function AvailabilityBadge({ availability }: { availability: Availability }) {
+export function AvailabilityBadge({
+  availability,
+  locale,
+}: {
+  availability: Availability;
+  locale: Locale;
+}) {
+  const t = dictionary(locale);
   const [text, colour] =
     availability.kind === "in_stock"
-      ? [`В наявності — ${availability.qty} шт`, "var(--color-accent)"]
+      ? [`${t.inStock} — ${availability.qty}`, "var(--color-accent)"]
       : availability.kind === "in_transit"
         ? [
-            `В дорозі — ${availability.qty} шт${availability.eta ? `, очікується ${day(availability.eta)}` : ""}`,
+            `${t.inTransit} — ${availability.qty}${availability.eta ? `, ${t.onOrderBy} ${day(availability.eta, locale)}` : ""}`,
             "#c07a2b",
           ]
         : [
-            availability.eta ? `Під замовлення, очікується ${day(availability.eta)}` : "Під замовлення",
+            availability.eta ? `${t.onOrder}, ${t.onOrderBy} ${day(availability.eta, locale)}` : t.onOrder,
             "color-mix(in srgb,var(--color-text) 45%,transparent)",
           ];
 
@@ -74,7 +96,8 @@ export function AvailabilityBadge({ availability }: { availability: Availability
  * The page answers 200, not 404: the visitor and the accumulated link are both
  * worth keeping, and what they need is the successor, not an error.
  */
-export function LifecycleNotice({ product }: { product: ProductPageData }) {
+export function LifecycleNotice({ product, locale }: { product: ProductPageData; locale: Locale }) {
+  const t = dictionary(locale);
   if (product.lifecycle === "ACTIVE") return null;
 
   return (
@@ -82,20 +105,23 @@ export function LifecycleNotice({ product }: { product: ProductPageData }) {
       <Corners />
       {product.lifecycle === "REPLACED" && product.successor ? (
         <>
-          Цю позицію знято з виробництва. Актуальна заміна —{" "}
-          <Link href={`/product/${product.successor.slug}`} style={{ color: "var(--color-accent)", fontWeight: 600 }}>
+          {t.discontinued} {t.replacedBy} —{" "}
+          <Link
+            href={localePath(locale, `product/${product.successor.slug}`)}
+            style={{ color: "var(--color-accent)", fontWeight: 600 }}
+          >
             {product.successor.nameUk} ({product.successor.article})
           </Link>
           .
         </>
       ) : (
-        <>Цю позицію знято з виробництва.</>
+        <>{t.discontinued}</>
       )}
     </div>
   );
 }
 
-function AttrTable({ rows }: { rows: { key: string; value: string; unit: string | null }[] }) {
+function AttrTable({ rows, locale }: { rows: { key: string; value: string; unit: string | null }[]; locale: Locale }) {
   if (rows.length === 0) return null;
   return (
     <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
@@ -112,7 +138,7 @@ function AttrTable({ rows }: { rows: { key: string; value: string; unit: string 
                 width: "45%",
               }}
             >
-              {ATTR_LABELS[a.key] ?? a.key.replace(/_/g, " ")}
+              {ATTR_LABELS[locale][a.key] ?? a.key.replace(/_/g, " ")}
             </th>
             <td style={{ padding: "9px 0" }}>
               {a.value.replace(/_/g, " ")}
@@ -125,11 +151,12 @@ function AttrTable({ rows }: { rows: { key: string; value: string; unit: string 
   );
 }
 
-export function ProductView({ product }: { product: ProductPageData }) {
+export function ProductView({ product, locale }: { product: ProductPageData; locale: Locale }) {
   const p = product;
+  const t = dictionary(locale);
   return (
     <>
-      <LifecycleNotice product={p} />
+      <LifecycleNotice product={p} locale={locale} />
 
       <div style={{ display: "flex", gap: 36, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* Gallery */}
@@ -171,7 +198,7 @@ export function ProductView({ product }: { product: ProductPageData }) {
               style={{ aspectRatio: "4 / 3", display: "grid", placeItems: "center", color: "color-mix(in srgb,var(--color-text) 40%,transparent)" }}
             >
               <Corners />
-              Фото готується
+              {t.photoPending}
             </div>
           )}
         </div>
@@ -179,29 +206,29 @@ export function ProductView({ product }: { product: ProductPageData }) {
         {/* Facts */}
         <div style={{ flex: "1 1 380px", minWidth: 300, display: "flex", flexDirection: "column", gap: 14 }}>
           <div>
-            <span style={{ ...label, color: "var(--color-accent)" }}>Артикул</span>
+            <span style={{ ...label, color: "var(--color-accent)" }}>{t.article}</span>
             <div style={{ font: "600 22px/1.1 var(--font-heading)", letterSpacing: ".04em", marginTop: 4 }}>
               {p.article}
             </div>
           </div>
 
-          <AvailabilityBadge availability={p.availability} />
+          <AvailabilityBadge availability={p.availability} locale={locale} />
 
           <div className="blueprint" style={{ padding: "16px 18px" }}>
             <Corners />
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
               <span style={{ font: "600 28px/1 var(--font-heading)" }}>
-                {money(Number(p.price.uah))} ₴
+                {money(Number(p.price.uah), locale)} ₴
               </span>
               <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>
                 / {UNIT_LABELS[p.unit] ?? p.unit}
               </span>
             </div>
             <div style={{ fontSize: 12, marginTop: 6, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>
-              {p.price.eur} € · у тому числі ПДВ 20 % ({p.price.vatEur} €)
+              {p.price.eur} € · {t.vatIncluded} ({p.price.vatEur} €)
             </div>
             <div style={{ fontSize: 12, marginTop: 8 }}>
-              Ціна орієнтовна і фіксується в момент виставлення рахунку.
+              {t.indicativePrice}
             </div>
           </div>
 
@@ -209,17 +236,17 @@ export function ProductView({ product }: { product: ProductPageData }) {
 
           {(p.specs.length > 0 || p.dimensions.length > 0) && (
             <div>
-              <span style={label}>Характеристики</span>
-              <AttrTable rows={[...p.specs, ...p.dimensions]} />
+              <span style={label}>{t.specs}</span>
+              <AttrTable rows={[...p.specs, ...p.dimensions]} locale={locale} />
             </div>
           )}
 
           {p.documents.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={label}>Документи</span>
+              <span style={label}>{t.documents}</span>
               {p.documents.map((d) => (
                 <a key={d.url} href={d.url} style={{ fontSize: 13, color: "var(--color-accent)" }}>
-                  {DOC_LABELS[d.type] ?? d.type}
+                  {DOC_LABELS[locale][d.type] ?? d.type}
                 </a>
               ))}
             </div>
@@ -227,9 +254,9 @@ export function ProductView({ product }: { product: ProductPageData }) {
 
           {p.compatibleWith.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={label}>Сумісні позиції</span>
+              <span style={label}>{t.compatible}</span>
               {p.compatibleWith.map((c) => (
-                <Link key={c.article} href={`/product/${c.slug}`} style={{ fontSize: 13, textDecoration: "none" }}>
+                <Link key={c.article} href={localePath(locale, `product/${c.slug}`)} style={{ fontSize: 13, textDecoration: "none" }}>
                   {c.nameUk} <span style={{ color: "var(--color-accent)" }}>{c.article}</span>
                 </Link>
               ))}

@@ -22,20 +22,27 @@ import {
   type FacetName,
 } from "@/lib/search";
 import type { ProductDocument, SearchOutcome, SortOrder } from "@/lib/search";
+import { dictionary, localePath, INTL_LOCALE, type Locale } from "@/lib/locale";
 
-const SORT_LABELS: Record<SortOrder, string> = {
-  relevance: "За релевантністю",
-  price_asc: "Дешевші спершу",
-  price_desc: "Дорожчі спершу",
-  name: "За назвою",
-};
+const sortLabels = (t: ReturnType<typeof dictionary>): Record<SortOrder, string> => ({
+  relevance: t.sortRelevance,
+  price_asc: t.sortPriceAsc,
+  price_desc: t.sortPriceDesc,
+  name: t.sortName,
+});
 
-const FACET_LABELS: Record<FacetName, string> = {
-  color: "Колір",
-  material: "Матеріал",
-  mounting: "Монтаж",
-  actuation: "Привід",
-};
+const facetLabels = (t: ReturnType<typeof dictionary>): Record<FacetName, string> => ({
+  color: t.colour,
+  material: t.material,
+  mounting: t.mounting,
+  actuation: t.actuation,
+});
+
+/** The product name in this locale, falling back to Ukrainian (contract §8). */
+function docName(doc: ProductDocument, locale: Locale): string {
+  const value = locale === "en" ? doc.name_en : locale === "ru" ? doc.name_ru : doc.name_uk;
+  return value && value.trim() !== "" ? value : doc.name_uk;
+}
 
 /** Facet name → the field Meilisearch counts it under. */
 const FACET_FIELDS: Record<FacetName, string> = {
@@ -45,8 +52,8 @@ const FACET_FIELDS: Record<FacetName, string> = {
   actuation: "actuation_type",
 };
 
-const money = (n: number) =>
-  new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 0 }).format(Math.round(n));
+const money = (n: number, locale: Locale) =>
+  new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: 0 }).format(Math.round(n));
 
 const label = {
   font: "600 11px/1 var(--font-heading)",
@@ -66,10 +73,20 @@ function Corners() {
   );
 }
 
-export function SortControl({ state, basePath }: { state: CatalogState; basePath: string }) {
+export function SortControl({
+  state,
+  basePath,
+  locale,
+}: {
+  state: CatalogState;
+  basePath: string;
+  locale: Locale;
+}) {
+  const t = dictionary(locale);
+  const SORT_LABELS = sortLabels(t);
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-      <span style={label}>Сортування</span>
+      <span style={label}>{t.sort}</span>
       {(Object.keys(SORT_LABELS) as SortOrder[]).map((s) => {
         const active = state.sort === s;
         return (
@@ -100,20 +117,24 @@ export function FacetSidebar({
   state,
   facets,
   basePath,
+  locale,
 }: {
   state: CatalogState;
   facets: Record<string, Record<string, number>>;
   basePath: string;
+  locale: Locale;
 }) {
+  const t = dictionary(locale);
+  const FACET_LABELS = facetLabels(t);
   const active = activeFacetCount(state);
 
   return (
     <aside style={{ width: 240, flex: "none", display: "flex", flexDirection: "column", gap: 22 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-        <span style={label}>Фільтри</span>
+        <span style={label}>{t.filters}</span>
         {active > 0 && (
           <Link href={catalogHref(clearFacets(state), basePath)} style={{ fontSize: 12, color: "var(--color-accent)" }}>
-            Скинути ({active})
+            {t.reset} ({active})
           </Link>
         )}
       </div>
@@ -159,24 +180,25 @@ export function FacetSidebar({
   );
 }
 
-export function ProductTile({ doc, rate }: { doc: ProductDocument; rate: number }) {
+export function ProductTile({ doc, rate, locale }: { doc: ProductDocument; rate: number; locale: Locale }) {
+  const t = dictionary(locale);
   const uah = doc.priceEur * (doc.rateOverride ?? rate);
   return (
     <article className="blueprint" style={{ padding: "16px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
       <Corners />
       <span style={{ ...label, color: "var(--color-accent)" }}>{doc.article}</span>
       <Link
-        href={`/product/${doc.slug}`}
+        href={localePath(locale, `product/${doc.slug}`)}
         style={{ font: "600 16px/1.25 var(--font-heading)", textDecoration: "none", color: "var(--color-text)" }}
       >
-        {doc.name_uk}
+        {docName(doc, locale)}
       </Link>
       <span style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>
         {doc.collection ?? doc.category_uk ?? ""}
       </span>
       <div style={{ flex: 1 }} />
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-        <span style={{ font: "600 20px/1 var(--font-heading)" }}>{money(uah)} ₴</span>
+        <span style={{ font: "600 20px/1 var(--font-heading)" }}>{money(uah, locale)} ₴</span>
         {doc.hasPriceOverride && (
           <span
             style={{
@@ -185,12 +207,12 @@ export function ProductTile({ doc, rate }: { doc: ProductDocument; rate: number 
               color: "color-mix(in srgb,var(--color-text) 45%,transparent)",
             }}
           >
-            {money(doc.priceEurBase * rate)} ₴
+            {money(doc.priceEurBase * rate, locale)} ₴
           </span>
         )}
       </div>
       <span style={{ fontSize: 12, color: doc.inStock ? "var(--color-accent)" : "color-mix(in srgb,var(--color-text) 45%,transparent)" }}>
-        {doc.inStock ? "В наявності" : "Під замовлення"}
+        {doc.inStock ? t.inStock : t.onOrder}
       </span>
     </article>
   );
@@ -201,12 +223,15 @@ export function Pagination({
   total,
   perPage,
   basePath,
+  locale,
 }: {
   state: CatalogState;
   total: number;
   perPage: number;
   basePath: string;
+  locale: Locale;
 }) {
+  const t = dictionary(locale);
   const pages = Math.max(1, Math.ceil(total / perPage));
   if (pages <= 1) return null;
   const window = Array.from({ length: pages }, (_, i) => i + 1).filter(
@@ -214,7 +239,7 @@ export function Pagination({
   );
 
   return (
-    <nav style={{ display: "flex", gap: 6, marginTop: 28 }} aria-label="Сторінки">
+    <nav style={{ display: "flex", gap: 6, marginTop: 28 }} aria-label={t.pages}>
       {window.map((n, i) => (
         <span key={n} style={{ display: "contents" }}>
           {i > 0 && window[i - 1] !== n - 1 && <span style={{ padding: "5px 4px" }}>…</span>}
@@ -242,23 +267,27 @@ export function CatalogResults({
   state,
   outcome,
   rate,
-  basePath = CATALOG_PATH,
+  locale,
+  basePath,
 }: {
   state: CatalogState;
   outcome: SearchOutcome;
   rate: number;
+  locale: Locale;
   /** Where the links point. A category page keeps its category in the path. */
   basePath?: string;
 }) {
+  const t = dictionary(locale);
+  const base = basePath ?? localePath(locale, CATALOG_PATH.replace(/^\//, ""));
   return (
     <div style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
-      <FacetSidebar state={state} facets={outcome.facets} basePath={basePath} />
+      <FacetSidebar state={state} facets={outcome.facets} basePath={base} locale={locale} />
       <div style={{ flex: 1, minWidth: 320 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
           <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>
-            Знайдено: {outcome.total}
+            {t.found}: {outcome.total}
           </span>
-          <SortControl state={state} basePath={basePath} />
+          <SortControl state={state} basePath={base} locale={locale} />
         </div>
 
         {outcome.fallback !== "none" && (
@@ -268,22 +297,22 @@ export function CatalogResults({
           >
             <Corners />
             {outcome.fallback === "filters_dropped"
-              ? "За вашими фільтрами нічого не знайшлося — показано ширшу вибірку."
-              : "Такого артикула немає — показано інші виконання цього виробу."}
+              ? t.widened
+              : t.otherFinishes}
           </p>
         )}
 
         {outcome.hits.length === 0 ? (
-          <p style={{ fontSize: 14 }}>Нічого не знайдено. Спробуйте інший артикул або скиньте фільтри.</p>
+          <p style={{ fontSize: 14 }}>{t.nothingFound}</p>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))", gap: 12 }}>
             {outcome.hits.map((doc) => (
-              <ProductTile key={doc.id} doc={doc} rate={rate} />
+              <ProductTile key={doc.id} doc={doc} rate={rate} locale={locale} />
             ))}
           </div>
         )}
 
-        <Pagination state={state} total={outcome.total} perPage={outcome.perPage} basePath={basePath} />
+        <Pagination state={state} total={outcome.total} perPage={outcome.perPage} basePath={base} locale={locale} />
       </div>
     </div>
   );
@@ -298,18 +327,21 @@ export function CatalogResults({
 export function CategoryNav({
   tree,
   activeSlug,
+  locale,
 }: {
   tree: import("@/lib/catalog-tree").CategoryNode[];
   activeSlug?: string;
+  locale: Locale;
 }) {
+  const t = dictionary(locale);
   if (tree.length === 0) return null;
   return (
-    <nav style={{ display: "flex", flexDirection: "column", gap: 14 }} aria-label="Категорії">
+    <nav style={{ display: "flex", flexDirection: "column", gap: 14 }} aria-label={t.categories}>
       <span style={label}>Категорії</span>
       {tree.map((node) => (
         <div key={node.id} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           <Link
-            href={`/category/${node.slug}`}
+            href={localePath(locale, `category/${node.slug}`)}
             style={{
               fontSize: 14,
               textDecoration: "none",
@@ -323,7 +355,7 @@ export function CategoryNav({
           {node.children.map((child) => (
             <Link
               key={child.id}
-              href={`/category/${child.slug}`}
+              href={localePath(locale, `category/${child.slug}`)}
               style={{
                 fontSize: 13,
                 paddingLeft: 12,
@@ -343,20 +375,32 @@ export function CategoryNav({
 }
 
 /** Ancestors of the current category, as links. */
-export function Breadcrumb({ trail, current }: { trail: { slug: string; nameUk: string }[]; current: string }) {
+export function Breadcrumb({
+  trail,
+  current,
+  locale,
+}: {
+  trail: { slug: string; nameUk: string }[];
+  current: string;
+  locale: Locale;
+}) {
+  const t = dictionary(locale);
   return (
-    <nav aria-label="Навігація" style={{ fontSize: 12, marginBottom: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
-      <Link href="/catalog" style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)", textDecoration: "none" }}>
-        Каталог
+    <nav aria-label={t.categories} style={{ fontSize: 12, marginBottom: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <Link
+        href={localePath(locale, "catalog")}
+        style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)", textDecoration: "none" }}
+      >
+        {t.catalogue}
       </Link>
-      {trail.map((t) => (
-        <span key={t.slug} style={{ display: "contents" }}>
+      {trail.map((c) => (
+        <span key={c.slug} style={{ display: "contents" }}>
           <span style={{ color: "color-mix(in srgb,var(--color-text) 35%,transparent)" }}>/</span>
           <Link
-            href={`/category/${t.slug}`}
+            href={localePath(locale, `category/${c.slug}`)}
             style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)", textDecoration: "none" }}
           >
-            {t.nameUk}
+            {c.nameUk}
           </Link>
         </span>
       ))}

@@ -1,10 +1,9 @@
 /**
- * Server component. No language context: the locale will come from the path
- * prefix (/uk/, /en/, /ru/) in C3, not from React state, and the Ukrainian
- * version is the default and canonical one.
+ * Server component. The locale comes from the path prefix, never from state.
  */
 
 import Link from "next/link";
+import { dictionary, localePath, type Locale } from "@/lib/locale";
 
 const label = {
   font: "600 11px/1 var(--font-heading)",
@@ -13,7 +12,8 @@ const label = {
   color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
 };
 
-export function Footer() {
+export function Footer({ locale }: { locale: Locale }) {
+  const t = dictionary(locale);
   return (
     <footer style={{ borderTop: "1px solid var(--color-divider)", marginTop: 40, background: "var(--color-bg)" }}>
       <div
@@ -29,14 +29,17 @@ export function Footer() {
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: "34ch" }}>
           <span style={{ font: "600 22px/1 var(--font-heading)", letterSpacing: ".14em" }}>GEBERIT</span>
-          <span style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>
-            Сантехнічні системи Geberit
-          </span>
+          <Link
+            href={localePath(locale, "catalog")}
+            style={{ fontSize: 13, textDecoration: "none", color: "var(--color-text)" }}
+          >
+            {t.catalogue}
+          </Link>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          <span style={label}>Адміністрування</span>
+          <span style={label}>{t.admin}</span>
           <Link href="/admin" style={{ fontSize: 13, textDecoration: "none", color: "var(--color-text)" }}>
-            Панель керування
+            /admin
           </Link>
         </div>
       </div>
@@ -49,7 +52,7 @@ export function Footer() {
           color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
         }}
       >
-        Ціни на сайті є орієнтовними і фіксуються в момент виставлення рахунку.
+        {t.indicativePrice}
       </div>
     </footer>
   );

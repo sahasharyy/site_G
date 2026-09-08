@@ -11,6 +11,7 @@ import { prisma } from "./db";
 import { resolvePrice, type ResolvedPrice } from "./pricing";
 import { getEurRate } from "./settings";
 import { NUMERIC_ATTRIBUTES, COMPATIBILITY_KEY } from "./import/dictionaries";
+import { pickTranslation, type Locale } from "./locale";
 
 /**
  * The three states the contract distinguishes, and nothing else.
@@ -90,11 +91,11 @@ async function resolveArticles(articles: string[]): Promise<RelatedArticle[]> {
  * followed an old link or an old quote finds out what replaced it. Answering
  * 404 there loses both the visitor and the accumulated link.
  */
-export async function productBySlug(slug: string): Promise<ProductPageData | null> {
+export async function productBySlug(slug: string, locale: Locale = "uk"): Promise<ProductPageData | null> {
   const p = await prisma.product.findUnique({
     where: { slug },
     include: {
-      category: { select: { slug: true, nameUk: true, parentId: true } },
+      category: { select: { id: true, slug: true, nameUk: true, parentId: true } },
       stock: true,
       attributes: { orderBy: [{ key: "asc" }, { value: "asc" }] },
       media: { orderBy: { sortOrder: "asc" } },
@@ -104,15 +105,27 @@ export async function productBySlug(slug: string): Promise<ProductPageData | nul
   });
   if (!p || !p.isPublished) return null;
 
+  // Names in the requested locale, falling back to Ukrainian.
+  const translations =
+    locale === "uk"
+      ? []
+      : await prisma.translation.findMany({
+          where: { locale, field: "name" },
+          select: { entityId: true, value: true },
+        });
+  const translated = new Map(translations.map((t) => [t.entityId, t.value]));
+  const nameOf = (id: string, nameUk: string) =>
+    pickTranslation({ uk: nameUk, en: translated.get(id), ru: translated.get(id) }, locale);
+
   const trail: { slug: string; nameUk: string }[] = [];
   let parentId = p.category?.parentId ?? null;
   while (parentId) {
     const parent = await prisma.category.findUnique({
       where: { id: parentId },
-      select: { slug: true, nameUk: true, parentId: true },
+      select: { id: true, slug: true, nameUk: true, parentId: true },
     });
     if (!parent) break;
-    trail.unshift({ slug: parent.slug, nameUk: parent.nameUk });
+    trail.unshift({ slug: parent.slug, nameUk: nameOf(parent.id, parent.nameUk) });
     parentId = parent.parentId;
   }
 
@@ -131,12 +144,12 @@ export async function productBySlug(slug: string): Promise<ProductPageData | nul
     id: p.id,
     article: p.article,
     slug: p.slug,
-    nameUk: p.nameUk,
+    nameUk: nameOf(p.id, p.nameUk),
     collection: p.collection,
     isSparePart: p.isSparePart,
     unit: p.unit,
     lifecycle: p.lifecycle,
-    category: p.category ? { slug: p.category.slug, nameUk: p.category.nameUk, trail } : null,
+    category: p.category ? { slug: p.category.slug, nameUk: nameOf(p.categoryId!, p.category.nameUk), trail } : null,
     availability: availabilityOf(p.stock),
     price,
     specs: p.attributes
@@ -149,7 +162,11 @@ export async function productBySlug(slug: string): Promise<ProductPageData | nul
     documents: p.media
       .filter((m) => m.type === "MANUAL" || m.type === "DATASHEET")
       .map((m) => ({ url: m.url, type: m.type })),
-    description: p.content.find((c) => c.locale === "uk")?.description ?? null,
+    // Editorial copy in this locale, falling back to the Ukrainian text.
+    description:
+      p.content.find((c) => c.locale === locale)?.description ??
+      p.content.find((c) => c.locale === "uk")?.description ??
+      null,
     successor: successorRows[0] ?? null,
     compatibleWith,
   };

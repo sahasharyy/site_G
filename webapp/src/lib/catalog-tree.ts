@@ -8,6 +8,7 @@
  */
 
 import { prisma } from "./db";
+import { pickTranslation, type Locale } from "./locale";
 
 export interface CategoryNode {
   id: string;
@@ -28,21 +29,40 @@ export interface CategoryNode {
  * small, but a query per node is how a category menu quietly becomes the
  * slowest thing on the page.
  */
-export async function categoryTree(): Promise<CategoryNode[]> {
-  const [categories, counts] = await Promise.all([
+export async function categoryTree(locale: Locale = "uk"): Promise<CategoryNode[]> {
+  const [categories, counts, translations] = await Promise.all([
     prisma.category.findMany({ orderBy: [{ level: "asc" }, { order: "asc" }, { nameUk: "asc" }] }),
     prisma.product.groupBy({
       by: ["categoryId"],
       where: { isPublished: true, categoryId: { not: null } },
       _count: { _all: true },
     }),
+    locale === "uk"
+      ? Promise.resolve([])
+      : prisma.translation.findMany({
+          where: { entityType: "CATEGORY", locale, field: "name" },
+          select: { entityId: true, value: true },
+        }),
   ]);
+
+  // A missing translation falls back to the Ukrainian name — never to blank.
+  const translated = new Map(translations.map((t) => [t.entityId, t.value]));
+  const nameOf = (id: string, nameUk: string) =>
+    pickTranslation({ uk: nameUk, en: translated.get(id), ru: translated.get(id) }, locale);
 
   const direct = new Map(counts.map((c) => [c.categoryId, c._count._all]));
   const nodes = new Map<string, CategoryNode>(
     categories.map((c) => [
       c.id,
-      { id: c.id, slug: c.slug, path: c.path, nameUk: c.nameUk, level: c.level, children: [], count: direct.get(c.id) ?? 0 },
+      {
+        id: c.id,
+        slug: c.slug,
+        path: c.path,
+        nameUk: nameOf(c.id, c.nameUk),
+        level: c.level,
+        children: [],
+        count: direct.get(c.id) ?? 0,
+      },
     ])
   );
 
@@ -65,24 +85,42 @@ export async function categoryTree(): Promise<CategoryNode[]> {
 
 /** One category by slug, with its ancestors nearest-last for a breadcrumb. */
 export async function categoryBySlug(
-  slug: string
+  slug: string,
+  locale: Locale = "uk"
 ): Promise<{ id: string; slug: string; path: string; nameUk: string; trail: { slug: string; nameUk: string }[] } | null> {
   const category = await prisma.category.findUnique({ where: { slug } });
   if (!category) return null;
+
+  const translations =
+    locale === "uk"
+      ? []
+      : await prisma.translation.findMany({
+          where: { entityType: "CATEGORY", locale, field: "name" },
+          select: { entityId: true, value: true },
+        });
+  const translated = new Map(translations.map((t) => [t.entityId, t.value]));
+  const nameOf = (id: string, nameUk: string) =>
+    pickTranslation({ uk: nameUk, en: translated.get(id), ru: translated.get(id) }, locale);
 
   const trail: { slug: string; nameUk: string }[] = [];
   let parentId = category.parentId;
   while (parentId) {
     const parent = await prisma.category.findUnique({
       where: { id: parentId },
-      select: { slug: true, nameUk: true, parentId: true },
+      select: { id: true, slug: true, nameUk: true, parentId: true },
     });
     if (!parent) break;
-    trail.unshift({ slug: parent.slug, nameUk: parent.nameUk });
+    trail.unshift({ slug: parent.slug, nameUk: nameOf(parent.id, parent.nameUk) });
     parentId = parent.parentId;
   }
 
-  return { id: category.id, slug: category.slug, path: category.path, nameUk: category.nameUk, trail };
+  return {
+    id: category.id,
+    slug: category.slug,
+    path: category.path,
+    nameUk: nameOf(category.id, category.nameUk),
+    trail,
+  };
 }
 
 /** Every category slug, for the sitemap and for link building. */

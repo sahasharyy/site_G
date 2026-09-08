@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { notFound } from "next/navigation";
 import { categoryTree } from "@/lib/catalog-tree";
+import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
+import { siteUrl } from "@/lib/site";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +15,23 @@ export const dynamic = "force-dynamic";
  * a crawler can follow to reach every listing, which is half of what this site
  * exists to fix.
  */
-export default async function Home() {
+export async function generateMetadata(props: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await props.params;
+  if (!isLocale(locale)) return {};
+  return {
+    alternates: { canonical: `${siteUrl()}${localePath(locale)}`, languages: localeAlternates("", siteUrl()) },
+  };
+}
+
+export default async function Home(props: { params: Promise<{ locale: string }> }) {
+  const { locale } = await props.params;
+  if (!isLocale(locale)) notFound();
+  const l = locale as Locale;
+  const t = dictionary(l);
   const [tree, published] = await Promise.all([
-    categoryTree(),
+    categoryTree(l),
     prisma.product.count({ where: { isPublished: true } }),
   ]);
 
@@ -30,24 +48,24 @@ export default async function Home() {
         Geberit
       </span>
       <h1 style={{ font: "600 34px/1.1 var(--font-heading)", letterSpacing: ".02em", margin: "12px 0 10px" }}>
-        Сантехнічні системи
+        Geberit
       </h1>
       <p style={{ maxWidth: "60ch", color: "color-mix(in srgb,var(--color-text) 70%,transparent)", marginBottom: 30 }}>
-        {published} позицій у каталозі. Пошук працює за артикулом у будь-якому написанні —{" "}
-        <code>115.770.SI.5</code>, <code>115770SI5</code>, <code>115 770 si 5</code>.
+        {published} {t.positions}. <code>115.770.SI.5</code> · <code>115770SI5</code> ·{" "}
+        <code>115 770 si 5</code>
       </p>
 
-      <form action="/catalog" method="get" style={{ display: "flex", gap: 0, maxWidth: 460, marginBottom: 40 }}>
+      <form action={localePath(l, "catalog")} method="get" style={{ display: "flex", gap: 0, maxWidth: 460, marginBottom: 40 }}>
         <input
           className="input"
           type="search"
           name="q"
-          placeholder="Артикул або назва…"
-          aria-label="Пошук"
+          placeholder={t.searchPlaceholder}
+          aria-label={t.search}
           style={{ flex: 1, borderRight: 0 }}
         />
         <button type="submit" className="btn btn-secondary">
-          Знайти
+          {t.search}
         </button>
       </form>
 
@@ -56,7 +74,7 @@ export default async function Home() {
           {tree.map((node) => (
             <Link
               key={node.id}
-              href={`/category/${node.slug}`}
+              href={localePath(l, `category/${node.slug}`)}
               className="blueprint"
               style={{ padding: "18px 20px", textDecoration: "none", color: "var(--color-text)" }}
             >
@@ -72,7 +90,7 @@ export default async function Home() {
                   color: "color-mix(in srgb,var(--color-text) 55%,transparent)",
                 }}
               >
-                {node.count} позицій
+                {node.count} {t.positions}
               </div>
             </Link>
           ))}

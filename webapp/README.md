@@ -41,8 +41,13 @@ there is no default password in the code.
 npm test                    # 136 tests — import gateway, pricing, search, URL state
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
-npm run test:e2e            # catalogue over HTTP + a real browser with JS off
+npm run test:e2e            # 44 tests — the site over HTTP + a real browser with JS off
 ```
+
+Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
+same in a fresh shell as in one where you happen to have exported
+`DATABASE_URL` — a test suite that passes only for the person who set up the
+terminal is not a check.
 
 `npm test` needs a running PostgreSQL **and** Meilisearch: the import, pricing and
 index behaviour it checks is transactional and referential, and a mock would prove
@@ -104,8 +109,11 @@ one byte more; a page with a client component (`/admin/login`) pulls an extra
 chunk, which is how the test tells the difference. `npm run test:e2e` drives a
 real Chromium with `javaScriptEnabled: false` and uses the catalogue as a person
 would — clicking a facet, changing the sort, turning a page, searching from the
-home form. Set `PLAYWRIGHT_CHROMIUM_PATH` if your environment already provides a
-Chromium rather than letting Playwright download one.
+home form. If the machine already provides a Chromium under
+`PLAYWRIGHT_BROWSERS_PATH`, the suite finds and uses it rather than failing on
+the exact build number Playwright pins; `PLAYWRIGHT_CHROMIUM_PATH` overrides
+that, and a developer machine with none of either lets Playwright resolve its
+own.
 
 ## Product pages
 
@@ -126,6 +134,35 @@ validates them structurally — valid JSON-LD, the fields a rich result requires
 a real currency and a schema.org availability, breadcrumb positions sequential
 from one. That is the set of checks Google's validator makes, run offline;
 this environment cannot reach the live tool.
+
+## Languages
+
+Three locales on path prefixes — `/uk/`, `/en/`, `/ru/` — with Ukrainian the
+default and the canonical one. `/` redirects to `/uk` permanently.
+
+**The prefix decides the language and nothing else does.** No `Accept-Language`
+sniffing, no geolocation redirect. A crawler arriving from a datacentre in
+another country must see the same page a customer sees, and a redirect keyed on
+where the request came from is how a site falls out of the index — which is the
+failure this project exists to undo. An unknown prefix is a 404, not a guess.
+
+Every page carries mutual `hreflang` links across all three locales plus
+`x-default`, and a canonical pointing at itself in its own locale. Each locale
+has its own sitemap — `/sitemap/uk.xml`, `/sitemap/en.xml`, `/sitemap/ru.xml` —
+listing only that locale's URLs. Both `robots.txt` and the sitemaps are rendered
+per request rather than baked at build time, so they cannot go stale after an
+import or ship with the wrong origin.
+
+**A missing translation falls back to the Ukrainian value; a blank page is never
+served.** Translations live in one `Translation` table keyed by entity, locale
+and field rather than as `nameUk`/`nameEn`/`nameRu` columns, so adding a locale
+is data rather than a migration. Every read goes through `pickTranslation`, so
+the fallback rule exists in exactly one place.
+
+The language switcher is a server component. It reads the current path from a
+header set in `src/proxy.ts`, so switching language on a product page lands on
+that product in the other language instead of the home page — without shipping
+JavaScript to every storefront page or putting the links behind hydration.
 
 ## Prices
 
@@ -195,17 +232,25 @@ How it works:
 The data layer is complete and the interface is not. Blocks A and B of
 `docs/agent-tasks.md` are done — PostgreSQL, the schema from the data contract,
 the import gateway with validation, snapshots and rollback, prices with the EUR
-rate and overrides, and the search index. The storefront and the admin screens
-are rebuilt on top of that in blocks C and D.
+rate and overrides, and the search index — as are C1–C3: category pages, product
+pages and the three locales. Still outstanding in block C is the indexing policy
+(C4) and the cart and request form (C5); block D is the admin panel and its
+security, block E the image pipeline, CI and monitoring.
 
-Working routes:
+Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 
-- `/` — placeholder showing catalogue counts, server-rendered
+- `/` — redirects to `/uk`
+- `/uk` — home, server-rendered
+- `/uk/catalog`, `/uk/category/<slug>` — server-rendered listings, facets from the index
+- `/uk/product/<slug>` — article, gallery, attributes, price, availability, documents
+- `/sitemap/{uk,en,ru}.xml`, `/robots.txt` — one sitemap per locale
 - `/admin` — dashboard: catalogue counts, positions missing from the feed,
   active price overrides, the EUR rate, the last import
-- `/catalog`, `/category/<slug>` — server-rendered listings, facets from the index
-- `/product/<slug>` — article, gallery, attributes, price, availability, documents
 - `/admin/login`, `/admin/users` — authentication and admin accounts
+
+The storefront and the admin panel have **separate root layouts** (`src/app/[locale]`
+and `src/app/(admin)`): the admin panel has no locale prefix and no place in a
+sitemap, and giving it its own layout keeps it from acquiring one by accident.
 
 **The pre-rewrite storefront was removed rather than patched.** It loaded all
 4 000 positions into a client-side context and filtered them in the browser —
@@ -229,7 +274,10 @@ src/lib/search/           Meilisearch documents, index settings, synchronisation
 src/lib/pricing.ts        EUR → override → rate → hryvnia; VAT already included
 src/lib/settings.ts       the EUR rate and other site settings
 src/lib/db.ts             Prisma client (pg driver adapter)
-src/app/                  routes (placeholder storefront + admin + API)
+src/lib/locale.ts         locales, path prefixes, hreflang, translation fallback
+src/proxy.ts              exposes the request path to server components
+src/app/[locale]/         storefront, one root layout per locale
+src/app/(admin)/          admin panel, its own root layout, no locale prefix
 scripts/reindex.ts        rebuild the search index from the database
 scripts/verify-schema.ts  schema round-trip against the data contract
 test/                     import gateway, pricing, search index; fixtures in test/fixtures/

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
 import { searchClient, parseCatalogState, toSearchQuery, searchProducts } from "@/lib/search";
 import type { RawSearchParams } from "@/lib/search";
 import { CatalogResults, CategoryNav } from "@/components/catalog-view";
 import { categoryTree } from "@/lib/catalog-tree";
+import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
+import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -19,24 +22,41 @@ export const dynamic = "force-dynamic";
 
 const PER_PAGE = 24;
 
-export const metadata: Metadata = {
-  title: "Каталог",
-  description: "Каталог сантехнічних систем Geberit.",
-};
+export async function generateMetadata(props: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await props.params;
+  if (!isLocale(locale)) return {};
+  const t = dictionary(locale);
+  return {
+    title: t.catalogue,
+    alternates: {
+      canonical: `${siteUrl()}${localePath(locale, "catalog")}`,
+      languages: localeAlternates("catalog", siteUrl()),
+    },
+  };
+}
 
-export default async function CatalogPage(props: { searchParams: Promise<RawSearchParams> }) {
-  const state = parseCatalogState(await props.searchParams);
+export default async function CatalogPage(props: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<RawSearchParams>;
+}) {
+  const [{ locale }, rawParams] = await Promise.all([props.params, props.searchParams]);
+  if (!isLocale(locale)) notFound();
+  const l = locale as Locale;
+  const t = dictionary(l);
+  const state = parseCatalogState(rawParams);
 
   const [outcome, rate, tree] = await Promise.all([
     searchProducts(searchClient(), toSearchQuery(state, PER_PAGE)),
     getEurRate(prisma),
-    categoryTree(),
+    categoryTree(l),
   ]);
 
   return (
     <main style={{ maxWidth: 1240, margin: "0 auto", padding: "40px 24px" }}>
       <h1 style={{ font: "600 30px/1.1 var(--font-heading)", letterSpacing: ".02em", marginBottom: 6 }}>
-        {state.cat ?? (state.q ? `Пошук: ${state.q}` : "Каталог")}
+        {state.cat ?? (state.q ? `${t.search}: ${state.q}` : t.catalogue)}
       </h1>
       <p
         style={{
@@ -45,14 +65,14 @@ export default async function CatalogPage(props: { searchParams: Promise<RawSear
           marginBottom: 28,
         }}
       >
-        Ціни орієнтовні і фіксуються в момент виставлення рахунку.
+        {t.indicativePrice}
       </p>
       <div style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ width: 240, flex: "none" }}>
-          <CategoryNav tree={tree} />
+          <CategoryNav tree={tree} locale={l} />
         </div>
         <div style={{ flex: 1, minWidth: 320 }}>
-          <CatalogResults state={state} outcome={outcome} rate={Number(rate)} />
+          <CatalogResults state={state} outcome={outcome} rate={Number(rate)} locale={l} />
         </div>
       </div>
     </main>

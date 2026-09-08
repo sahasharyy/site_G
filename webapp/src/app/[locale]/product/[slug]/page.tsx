@@ -5,6 +5,7 @@ import { productBySlug, type ProductPageData } from "@/lib/product-page";
 import { ProductView } from "@/components/product-view";
 import { Breadcrumb } from "@/components/catalog-view";
 import { siteUrl, SITE_NAME } from "@/lib/site";
+import { isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 
 export const dynamic = "force-dynamic";
 
@@ -29,19 +30,22 @@ function availabilityUrl(p: ProductPageData): string {
   }
 }
 
-export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await props.params;
-  const p = await productBySlug(slug);
-  if (!p) return { title: "Позицію не знайдено" };
+export async function generateMetadata(props: {
+  params: Promise<{ locale: string; slug: string }>;
+}): Promise<Metadata> {
+  const { locale, slug } = await props.params;
+  if (!isLocale(locale)) return {};
+  const p = await productBySlug(slug, locale);
+  if (!p) return { title: "404" };
 
-  const url = `${siteUrl()}/product/${p.slug}`;
+  const url = `${siteUrl()}${localePath(locale, `product/${p.slug}`)}`;
   const description =
     p.description ?? `${p.nameUk} — артикул ${p.article}. Сантехнічні системи Geberit.`;
 
   return {
     title: `${p.nameUk} — ${p.article}`,
     description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, languages: localeAlternates(`product/${p.slug}`, siteUrl()) },
     openGraph: {
       type: "website",
       url,
@@ -53,12 +57,16 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   };
 }
 
-export default async function ProductPage(props: { params: Promise<{ slug: string }> }) {
-  const { slug } = await props.params;
-  const p = await productBySlug(slug);
+export default async function ProductPage(props: {
+  params: Promise<{ locale: string; slug: string }>;
+}) {
+  const { locale, slug } = await props.params;
+  if (!isLocale(locale)) notFound();
+  const l = locale as Locale;
+  const p = await productBySlug(slug, l);
   if (!p) notFound();
 
-  const url = `${siteUrl()}/product/${p.slug}`;
+  const url = `${siteUrl()}${localePath(l, `product/${p.slug}`)}`;
 
   // `mpn` is the manufacturer's own number and the field that makes a Geberit
   // article machine-readable — the roadmap calls it obligatory, and it is the
@@ -85,9 +93,14 @@ export default async function ProductPage(props: { params: Promise<{ slug: strin
   };
 
   const crumbs = [
-    { name: "Каталог", item: `${siteUrl()}/catalog` },
-    ...(p.category?.trail ?? []).map((t) => ({ name: t.nameUk, item: `${siteUrl()}/category/${t.slug}` })),
-    ...(p.category ? [{ name: p.category.nameUk, item: `${siteUrl()}/category/${p.category.slug}` }] : []),
+    { name: "Catalogue", item: `${siteUrl()}${localePath(l, "catalog")}` },
+    ...(p.category?.trail ?? []).map((c) => ({
+      name: c.nameUk,
+      item: `${siteUrl()}${localePath(l, `category/${c.slug}`)}`,
+    })),
+    ...(p.category
+      ? [{ name: p.category.nameUk, item: `${siteUrl()}${localePath(l, `category/${p.category.slug}`)}` }]
+      : []),
     { name: p.nameUk, item: url },
   ];
   const breadcrumbLd = {
@@ -110,11 +123,15 @@ export default async function ProductPage(props: { params: Promise<{ slug: strin
         <Breadcrumb
           trail={[...p.category.trail, { slug: p.category.slug, nameUk: p.category.nameUk }]}
           current={p.nameUk}
+          locale={l}
         />
       ) : (
         <nav style={{ fontSize: 12, marginBottom: 10 }}>
-          <Link href="/catalog" style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>
-            Каталог
+          <Link
+            href={localePath(l, "catalog")}
+            style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}
+          >
+            Catalogue
           </Link>
         </nav>
       )}
@@ -123,7 +140,7 @@ export default async function ProductPage(props: { params: Promise<{ slug: strin
         {p.nameUk}
       </h1>
 
-      <ProductView product={p} />
+      <ProductView product={p} locale={l} />
     </main>
   );
 }

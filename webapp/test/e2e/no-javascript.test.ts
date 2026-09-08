@@ -114,6 +114,27 @@ describe("with JavaScript disabled", () => {
     assert.ok((await page.locator("article").count()) > 0, "page two is empty");
   });
 
+  test("a product page opens from the catalogue and is complete", async () => {
+    await page.goto(`${BASE}/catalog`, { waitUntil: "domcontentloaded" });
+    await page.locator('article a[href^="/product/"]').first().click();
+    await page.waitForURL(/\/product\//);
+    const t = await bodyText();
+    // Case-insensitive: innerText applies CSS, and the label is uppercased by
+    // text-transform, so it comes back as "АРТИКУЛ".
+    assert.match(t, /артикул/i);
+    assert.match(t, /₴/);
+    assert.match(t, /Ціна орієнтовна/);
+    assert.ok((await page.locator("table").count()) > 0, "the attribute table did not render");
+  });
+
+  test("a discontinued position leads to its successor by clicking", async () => {
+    await page.goto(`${BASE}/product/241-089-00-1-membrannyi-klapan-typu-240`, { waitUntil: "domcontentloaded" });
+    assert.match(await bodyText(), /знято з виробництва/);
+    await page.locator('a[href^="/product/242-997-00-1"]').first().click();
+    await page.waitForURL(/242-997-00-1/);
+    assert.match(await bodyText(), /242\.997\.00\.1/);
+  });
+
   test("search from the home page works as a plain form", async () => {
     await page.goto(BASE, { waitUntil: "domcontentloaded" });
     await page.locator('input[name="q"]').fill("115770SI5");

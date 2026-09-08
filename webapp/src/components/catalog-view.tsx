@@ -165,7 +165,12 @@ export function ProductTile({ doc, rate }: { doc: ProductDocument; rate: number 
     <article className="blueprint" style={{ padding: "16px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
       <Corners />
       <span style={{ ...label, color: "var(--color-accent)" }}>{doc.article}</span>
-      <span style={{ font: "600 16px/1.25 var(--font-heading)" }}>{doc.name_uk}</span>
+      <Link
+        href={`/product/${doc.slug}`}
+        style={{ font: "600 16px/1.25 var(--font-heading)", textDecoration: "none", color: "var(--color-text)" }}
+      >
+        {doc.name_uk}
+      </Link>
       <span style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>
         {doc.collection ?? doc.category_uk ?? ""}
       </span>

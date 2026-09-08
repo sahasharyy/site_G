@@ -107,6 +107,26 @@ would — clicking a facet, changing the sort, turning a page, searching from th
 home form. Set `PLAYWRIGHT_CHROMIUM_PATH` if your environment already provides a
 Chromium rather than letting Playwright download one.
 
+## Product pages
+
+`/product/<slug>` is server-rendered like everything else: article prominent,
+gallery, attributes from the vertical model, documents, compatible positions,
+and the price with its VAT breakdown and the notice that it is indicative.
+Availability is one of three states the contract distinguishes — in stock, in
+transit with an ETA, or on order — because "in transit" is the honest answer to
+"can I have it today" and the one a customer most needs told apart.
+
+**A discontinued position answers 200, not 404**, and says what replaced it.
+Someone arriving from an old quote or an old link is exactly the person who
+needs that, and the accumulated link is worth keeping.
+
+Each page carries schema.org `Product`, `Offer` and `BreadcrumbList`, including
+the `mpn` that makes a Geberit article machine-readable. `npm run test:e2e`
+validates them structurally — valid JSON-LD, the fields a rich result requires,
+a real currency and a schema.org availability, breadcrumb positions sequential
+from one. That is the set of checks Google's validator makes, run offline;
+this environment cannot reach the live tool.
+
 ## Prices
 
 Prices are stored in **EUR with 20 % VAT already included** and converted to
@@ -183,6 +203,8 @@ Working routes:
 - `/` — placeholder showing catalogue counts, server-rendered
 - `/admin` — dashboard: catalogue counts, positions missing from the feed,
   active price overrides, the EUR rate, the last import
+- `/catalog`, `/category/<slug>` — server-rendered listings, facets from the index
+- `/product/<slug>` — article, gallery, attributes, price, availability, documents
 - `/admin/login`, `/admin/users` — authentication and admin accounts
 
 **The pre-rewrite storefront was removed rather than patched.** It loaded all

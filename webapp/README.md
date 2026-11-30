@@ -38,7 +38,7 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 228 tests — import gateway, pricing, search, URL state, cart, personal data
+npm test                    # 231 tests — import gateway, pricing, search, URL state, cart, personal data
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
@@ -482,8 +482,11 @@ Compose brings up four services: `db` (PostgreSQL 16), `search` (Meilisearch), `
 `migrate` to exit successfully.
 
 > The `migrator` and `web` images have not been built in this environment —
-> containers here have no network egress, so `npm ci` fails inside the build.
-> The `db` and `search` services and the compose interpolation are verified.
+> there is no Docker daemon here. The first real build is the `image` job in CI
+> (see below). What *was* checked locally is the builder's `npm run build` with
+> no environment at all, as the Docker builder runs it: that exposed a database
+> client created on import, which made the image unbuildable, and is fixed
+> (`src/lib/db.ts`, `test/db.test.ts`).
 
 How it works:
 
@@ -501,6 +504,45 @@ How it works:
 - Set `ADMIN_SESSION_SECRET` (the entrypoint warns if it is missing) and `SITE_URL` for correct
   canonical/OG URLs. `ADMIN_USERNAME`/`ADMIN_PASSWORD` seed the first owner account.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and every pull request. A newer
+push to the same branch cancels the run it supersedes.
+
+**`check`** — against a real PostgreSQL 16 and Meilisearch v1.22 as service
+containers, never mocks (typo tolerance, atomic index swaps and transactional
+imports are properties of those systems):
+
+1. `npm ci`
+2. `prisma migrate deploy` from an empty database, then `verify:schema`
+3. ESLint, then `tsc --noEmit`
+4. unit tests (`npm test`) — each database-backed suite creates and drops its own database
+5. the test catalogue loaded through the real import gateway (`load:fixtures`), then `reindex`
+6. `npm run build`, then the server started on it
+7. end-to-end tests (`npm run test:e2e`) — Playwright with JavaScript off
+8. `check:indexing` — robots and canonical on every URL vs. the policy table
+9. `npm audit --audit-level=high` — reports, never fixes (see *Dependencies*)
+
+**`image`** — builds the Docker image once `check` passes. A pull request builds
+it and throws it away, so a Dockerfile that stops working fails the pull
+request rather than the release. Only the default branch **pushes**, to
+`ghcr.io/<owner>/<repo>`, tagged with the commit SHA and `latest`.
+
+**Secrets.** None to configure. The registry login uses the workflow's own
+`GITHUB_TOKEN`. The database password, Meilisearch key and session secret in
+the workflow are deliberately literal: they protect services that exist for the
+length of one job. Nothing in the workflow reaches production.
+
+**What has and has not been run.** The `check` sequence was run step by step in
+this environment against a database created from nothing (`geberit_ci`):
+every step passed — 231 unit tests, 78 end-to-end, 175 URLs, zero advisories.
+The workflow file itself has not yet run on GitHub, and the Docker image has
+never been built anywhere: its first build is that `image` job.
+
+**Release target is not settled.** The image is published; nothing deploys it.
+Where production runs (a VPS with compose, a container platform) is a decision
+for the owner, and the deployment step is left out until it is made.
+
 ## What exists today
 
 The data layer is complete and the interface is not. Blocks A and B of
@@ -509,8 +551,10 @@ the import gateway with validation, snapshots and rollback, prices with the EUR
 rate and overrides, and the search index — as are C1–C3: category pages, product
 pages, the three locales, the indexing policy, and the cart and request form —
 so all of blocks A, B and C are complete. Block D is the admin panel and its
-security, block E the image pipeline, CI and monitoring. D1 (authentication security) and
-D2 (the admin panel) are done; D3 (personal-data retention) is not.
+security, block E the image pipeline, CI and monitoring. All of block D is done — D1
+(authentication security), D2 (the admin panel), D3 (personal-data retention) — and so are
+E1 (the image pipeline, built but not run against the real CDN, see *Images*) and E2
+(continuous integration). E3, monitoring and backups, is not.
 
 Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 
@@ -528,6 +572,7 @@ Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 - `/admin/prices` — active price overrides, open-ended ones called out
 - `/admin/settings` — the EUR rate (owner only)
 - `/admin/login`, `/admin/users` — authentication and admin accounts
+- `/media/<key>` — mirrored images, when stored on local disk
 
 The storefront and the admin panel have **separate root layouts** (`src/app/[locale]`
 and `src/app/(admin)`): the admin panel has no locale prefix and no place in a
@@ -563,14 +608,20 @@ src/lib/mail.ts          Resend over HTTPS, or an .eml dev inbox when unconfigur
 src/lib/admin-auth.ts    session secret, tokens, password hashing — no fallbacks
 src/lib/admin-session.ts the server-side session registry: issue, resolve, revoke
 src/instrumentation.ts   startup checks; refuses to boot without the session secret
-src/lib/admin/           admin service layer: import staging, actions, search snapshot
+src/lib/admin/           admin service layer: import staging, actions, search snapshot,
+                         personal data: retention, erasure, the access journal
+src/lib/media/           image derivatives, storage (local disk or S3), srcset
 src/proxy.ts              exposes the request path to server components
 src/app/[locale]/         storefront, one root layout per locale
 src/app/(admin)/          admin panel, its own root layout, no locale prefix
 scripts/reindex.ts        rebuild the search index from the database
 scripts/verify-schema.ts  schema round-trip against the data contract
 scripts/check-indexing.ts robots/canonical on the running site vs. the policy table
-test/                     import gateway, pricing, search index; fixtures in test/fixtures/
+scripts/load-fixtures.ts  the test catalogue, through the import gateway
+scripts/purge-personal-data.ts  the scheduled retention sweep
+scripts/mirror-media.ts   image mirroring — gated on legal clearance, see Images
+test/                     unit suites; test/e2e/ over HTTP; fixtures in test/fixtures/
+.github/workflows/ci.yml  CI: checks on every push, the Docker image on the default branch
 ```
 
 ### Dependencies
@@ -582,10 +633,14 @@ was to *downgrade* Prisma to 6.x — which would undo the schema and the driver
 adapter, a regression rather than a fix. Instead:
 
 - `next` and `prisma` moved to the newest release inside the majors the stack
-  pins (16.3.4 and 7.10.0), which cleared the `postcss`, `nanoid` and `sharp`
-  advisories on its own;
-- the rest were reached only through the Prisma **CLI**, so `overrides` pin
-  patched `deepmerge-ts`, `fast-uri` and `mysql2`.
+  pins (now 16.4.6 and 7.10.0), which cleared the `postcss`, `nanoid` and `sharp`
+  advisories, and later a critical one in Next itself;
+- the rest were reached only through the Prisma **CLI** or other tooling, so
+  `overrides` pin patched releases inside their own majors: `deepmerge-ts`,
+  `effect`, `fast-uri`, `js-yaml`, `mysql2`, `source-map-js`, `zod`.
+
+CI runs `npm audit --audit-level=high` on every push, so the next advisory
+arrives as a failed check rather than as a surprise.
 
 The Prisma CLI itself is now a devDependency. It generates the client, runs
 migrations and seeds; application code never imports it and the runtime image

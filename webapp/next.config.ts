@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
   // Emit .next/standalone with a minimal server + traced node_modules, so the
   // Docker runtime image doesn't need a full `npm install`.
   output: "standalone",
+
+  // Two root layouts (storefront, admin) and no app-wide one: unmatched URLs
+  // need src/app/global-not-found.tsx, or Next serves its own English 404.
+  experimental: {
+    globalNotFound: true,
+  },
 };
 
 export default nextConfig;

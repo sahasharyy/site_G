@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
-import { searchClient, parseCatalogState, toSearchQuery, searchProducts } from "@/lib/search";
+import { searchClient, parseCatalogState, toSearchQuery, searchProducts, catalogHref, pageOutOfRange, withPage } from "@/lib/search";
 import type { RawSearchParams } from "@/lib/search";
 import { categoryBySlug, categoryTree, findCategoryNode } from "@/lib/catalog-tree";
 import { CatalogResults, CategoryNav, Breadcrumb } from "@/components/catalog-view";
@@ -86,6 +86,9 @@ export default async function CategoryPage(props: {
     ),
     getEurRate(prisma),
   ]);
+
+  const lastPage = pageOutOfRange(state.page, outcome.total, PER_PAGE);
+  if (lastPage !== null) redirect(catalogHref(withPage(state, lastPage), basePath));
 
   return (
     <main style={{ maxWidth: 1240, margin: "0 auto", padding: "40px 24px" }}>

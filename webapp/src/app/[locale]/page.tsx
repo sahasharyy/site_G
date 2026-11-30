@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchBox } from "@/components/search-box";
 import { prisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { categoryTree } from "@/lib/catalog-tree";
@@ -55,19 +56,9 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
         <code>115 770 si 5</code>
       </p>
 
-      <form action={localePath(l, "catalog")} method="get" style={{ display: "flex", gap: 0, maxWidth: 460, marginBottom: 40 }}>
-        <input
-          className="input"
-          type="search"
-          name="q"
-          placeholder={t.searchPlaceholder}
-          aria-label={t.search}
-          style={{ flex: 1, borderRight: 0 }}
-        />
-        <button type="submit" className="btn btn-secondary">
-          {t.search}
-        </button>
-      </form>
+      <div style={{ marginBottom: 40 }}>
+        <SearchBox locale={l} />
+      </div>
 
       {tree.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))", gap: 12 }}>

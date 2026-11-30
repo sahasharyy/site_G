@@ -183,3 +183,19 @@ describe("the category menu promises what the category page lists (QA H3)", () =
     assert.ok(!articles(goods).includes("242.997.00.1"), "a spare part leaked into the goods listing");
   });
 });
+
+describe("a page past the end is never an empty page (QA M5)", () => {
+  test("is redirected to the last page, the filters kept", async () => {
+    const res = await fetch(`${BASE}/uk/catalog?page=999&sort=price_asc`, { redirect: "manual" });
+    assert.ok([303, 307, 308].includes(res.status), `expected a redirect, got ${res.status}`);
+    const to = new URL(res.headers.get("location")!, BASE);
+    assert.equal(to.pathname, "/uk/catalog");
+    assert.equal(to.searchParams.get("sort"), "price_asc", "the sort was dropped");
+    assert.equal(to.searchParams.get("page"), null, "a one-page result has no page parameter");
+  });
+  test("a category too", async () => {
+    const res = await fetch(`${BASE}/uk/category/zmyvni-klavishi?page=50`, { redirect: "manual" });
+    assert.ok([303, 307, 308].includes(res.status));
+    assert.equal(new URL(res.headers.get("location")!, BASE).pathname, "/uk/category/zmyvni-klavishi");
+  });
+});

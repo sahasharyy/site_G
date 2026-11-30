@@ -4,6 +4,7 @@ import { ADMIN_SESSION_HEADER } from "@/lib/admin-headers";
 import { ADMIN_COOKIE } from "@/lib/admin-auth";
 import { readSession } from "@/lib/admin-session";
 import { prisma } from "@/lib/db";
+import { notFoundRewritePath, storefrontMiss } from "@/lib/storefront-404";
 
 /**
  * Runs before every request.
@@ -83,7 +84,13 @@ export async function proxy(request: NextRequest) {
     headers.set(ADMIN_SESSION_HEADER, JSON.stringify(session));
   }
 
-  const response = NextResponse.next({ request: { headers } });
+  // A missing product, category or language: rendered by global-not-found on
+  // the server, not left to JavaScript (see storefront-404.ts). The original
+  // path stays in x-pathname, so the page knows which language to answer in.
+  const missIn = isGuarded(pathname) ? null : await storefrontMiss(prisma, pathname);
+  const response = missIn
+    ? NextResponse.rewrite(new URL(notFoundRewritePath(missIn), request.url), { request: { headers } })
+    : NextResponse.next({ request: { headers } });
   if (flash) response.cookies.delete(FLASH_COOKIE);
   return response;
 }

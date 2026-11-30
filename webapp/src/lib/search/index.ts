@@ -33,6 +33,7 @@ export {
   DEFAULT_STATE,
   FACET_PARAMS,
   CATALOG_PATH,
+  pageOutOfRange,
 } from "./url-state";
 export type { CatalogState, FacetName, RawSearchParams } from "./url-state";
 export { reindexAll, indexProducts, removeProducts, indexedCount } from "./sync";

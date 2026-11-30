@@ -15,6 +15,7 @@ import {
   catalogHref,
   withSort,
   withPage,
+  pageOutOfRange,
   toggleFacet,
   clearFacets,
   activeFacetCount,
@@ -153,5 +154,20 @@ describe("translating state into an index query", () => {
     assert.equal(q.sort, "price_desc");
     assert.equal(q.page, 2);
     assert.equal(q.perPage, 12);
+  });
+});
+
+describe("a page past the end (QA M5)", () => {
+  test("is sent to the last page that exists", () => {
+    assert.equal(pageOutOfRange(999, 21, 24), 1);
+    assert.equal(pageOutOfRange(5, 60, 24), 3);
+  });
+  test("a real page, including the last one, stays", () => {
+    assert.equal(pageOutOfRange(3, 60, 24), null);
+    assert.equal(pageOutOfRange(1, 0, 24), null);
+    assert.equal(pageOutOfRange(2, 48, 24), null);
+  });
+  test("with nothing found, back to page one", () => {
+    assert.equal(pageOutOfRange(4, 0, 24), 1);
   });
 });

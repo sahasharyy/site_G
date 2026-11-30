@@ -165,6 +165,23 @@ export function withPage(state: CatalogState, page: number): CatalogState {
 }
 
 /**
+ * The page to send a reader to when theirs is past the end — or null when it
+ * is a real page.
+ *
+ * `?page=999` used to answer 200 with "nothing found", `index, follow` and a
+ * canonical to itself: an empty page offered to crawlers, against "an empty
+ * page is never served" (QA M5). A shared link to page 5 of a catalogue that
+ * has since shrunk to 3 is better sent to page 3 than to nothing, so this
+ * redirects rather than 404s; with no results at all, to page one, where the
+ * empty-result alternatives are.
+ */
+export function pageOutOfRange(page: number, total: number, perPage: number): number | null {
+  if (page <= 1) return null;
+  const last = Math.max(1, Math.ceil(total / perPage));
+  return page > last ? last : null;
+}
+
+/**
  * Add or remove one facet value.
  *
  * This *does* return to page one, unlike sorting: the result set itself has

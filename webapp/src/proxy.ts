@@ -5,6 +5,7 @@ import { ADMIN_COOKIE } from "@/lib/admin-auth";
 import { readSession } from "@/lib/admin-session";
 import { prisma } from "@/lib/db";
 import { notFoundRewritePath, storefrontMiss } from "@/lib/storefront-404";
+import { checkAdminWrite } from "@/lib/admin-origin";
 
 /**
  * Runs before every request.
@@ -61,6 +62,21 @@ export async function proxy(request: NextRequest) {
   // that shows the errors cannot be the thing that clears them.
   const flash = request.cookies.get(FLASH_COOKIE)?.value;
   if (flash) headers.set(FLASH_HEADER, flash);
+
+  // Before the session check, and including the public login route: a
+  // cross-site write is refused whoever the cookie belongs to (QA M8).
+  if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+    const verdict = checkAdminWrite({
+      method: request.method,
+      origin: request.headers.get("origin"),
+      secFetchSite: request.headers.get("sec-fetch-site"),
+      host: request.headers.get("host"),
+      siteUrl: process.env.SITE_URL,
+      contentType: request.headers.get("content-type"),
+      contentLength: request.headers.get("content-length"),
+    });
+    if (!verdict.ok) return NextResponse.json({ error: verdict.reason }, { status: verdict.status });
+  }
 
   if (isGuarded(pathname)) {
     const session = await readSession(prisma, request.cookies.get(ADMIN_COOKIE)?.value);

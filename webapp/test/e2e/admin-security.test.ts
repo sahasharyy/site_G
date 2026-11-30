@@ -288,3 +288,58 @@ describe("the server will not start without a session secret", () => {
     }
   });
 });
+
+describe("headers that keep the site from being framed or sniffed (QA M7)", () => {
+  for (const path of ["/uk", "/uk/request", "/admin/login"]) {
+    test(path, async () => {
+      const res = await fetch(BASE + path);
+      assert.match(res.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+      assert.equal(res.headers.get("x-frame-options"), "DENY");
+      assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+      assert.equal(res.headers.get("x-powered-by"), null, "the framework is announced");
+    });
+  }
+});
+
+describe("cross-site writes to the admin API are refused (QA M8)", () => {
+  const create = async (cookie: string, headers: Record<string, string>, body: string) =>
+    fetch(`${BASE}/api/admin/users`, { method: "POST", headers: { cookie, ...headers }, body });
+  const payload = () => JSON.stringify({ username: `e2e-csrf-${Date.now()}`, password: "csrf-csrf-csrf-1", role: "EDITOR" });
+
+  test("the owner's cookie with a foreign Origin creates nobody", async () => {
+    const cookie = await signIn(randomIp("10.40.0"));
+    const res = await create(cookie, { origin: "https://evil.example", "content-type": "application/json" }, payload());
+    assert.equal(res.status, 403);
+  });
+
+  test("a text/plain body — what a cross-site form sends without a preflight — is refused", async () => {
+    const cookie = await signIn(randomIp("10.41.0"));
+    const res = await create(cookie, { "content-type": "text/plain" }, payload());
+    assert.equal(res.status, 415);
+  });
+
+  test("a browser's own cross-site marker is enough", async () => {
+    const cookie = await signIn(randomIp("10.42.0"));
+    const res = await create(cookie, { "sec-fetch-site": "cross-site", "content-type": "application/json" }, payload());
+    assert.equal(res.status, 403);
+  });
+
+  test("the panel's own requests still work", async () => {
+    const cookie = await signIn(randomIp("10.43.0"));
+    const res = await create(cookie, { origin: BASE, "sec-fetch-site": "same-origin", "content-type": "application/json" }, payload());
+    const text = await res.text();
+    assert.equal(res.status, 200, text);
+    const { user } = JSON.parse(text) as { user: { id: number } };
+    await prisma.adminUser.delete({ where: { id: user.id } });
+  });
+
+  test("signing in from a foreign page is refused too", async () => {
+    const res = await fetch(`${BASE}/api/admin/login`, {
+      method: "POST",
+      headers: { origin: "https://evil.example", "content-type": "application/json", "x-forwarded-for": randomIp("10.44.0") },
+      body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    });
+    assert.equal(res.status, 403);
+  });
+});

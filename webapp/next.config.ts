@@ -16,6 +16,38 @@ const nextConfig: NextConfig = {
   // Docker runtime image doesn't need a full `npm install`.
   output: "standalone",
 
+  // Which framework serves the site is nobody's business (QA M7).
+  poweredByHeader: false,
+
+  /**
+   * Security headers on every response (QA M7 — there were none).
+   *
+   * No full script CSP: Next's runtime and the GA4 tag are inline scripts, and
+   * a policy that has to allow 'unsafe-inline' protects little. What these do
+   * protect is concrete: no page can be framed (the admin panel's buttons,
+   * including erasing personal data, could otherwise be clickjacked), forms
+   * post only here, a <base> cannot be injected, MIME types are not guessed,
+   * and other sites see only the origin in Referer — never a path with a
+   * request number in it. HSTS belongs to the TLS terminator in front.
+   */
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'",
+          },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
+  },
+
   // Two root layouts (storefront, admin) and no app-wide one: unmatched URLs
   // need src/app/global-not-found.tsx, or Next serves its own English 404.
   experimental: {

@@ -52,6 +52,10 @@ export async function register() {
     const { clientIpConfigProblem } = await import("./lib/rate-limit");
     const problem = clientIpConfigProblem();
     if (problem) console.error(`\n[startup] ${problem}\n`);
+
+    const { meiliKeyProblem } = await import("./lib/search/key-check");
+    const keyProblem = await meiliKeyProblem(process.env.MEILI_HOST, process.env.MEILI_API_KEY);
+    if (keyProblem) console.error(`\n[startup] ${keyProblem}\n`);
   }
 
   // Monitoring must not stop the shop from opening — but a DSN that is set and

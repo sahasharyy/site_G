@@ -18,7 +18,8 @@
     "test:e2e": "tsx --env-file-if-exists=.env --test test/e2e/*.test.ts",
     "mirror:media": "tsx --env-file-if-exists=.env scripts/mirror-media.ts",
     "backup:db": "tsx --env-file-if-exists=.env scripts/backup-db.ts",
-    "check:bundle": "tsx scripts/check-bundle.ts"
+    "check:bundle": "tsx scripts/check-bundle.ts",
+    "meili:key": "tsx --env-file-if-exists=.env scripts/meili-key.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",

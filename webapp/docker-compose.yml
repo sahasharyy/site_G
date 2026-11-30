@@ -3,13 +3,15 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-geberit}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geberit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-geberit}
     ports:
       # Bound to loopback only: this publishes a database whose development
       # credentials are in this file, and 0.0.0.0 would offer it to the network.
       # `npm run dev` on the host still reaches it on 127.0.0.1:5432.
-      # For anything beyond local development, set POSTGRES_PASSWORD.
+      # No default password (security review): set POSTGRES_PASSWORD. It is
+      # applied when the volume is first created; changing it later means
+      # changing it inside PostgreSQL too (ALTER ROLE).
       - "127.0.0.1:5432:5432"
     volumes:
       - geberit-db:/var/lib/postgresql/data
@@ -26,7 +28,7 @@ services:
   search:
     image: getmeili/meilisearch:v1.22
     environment:
-      MEILI_MASTER_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY}
       MEILI_ENV: ${MEILI_ENV:-production}
       MEILI_NO_ANALYTICS: "true"
     ports:
@@ -56,7 +58,7 @@ services:
       # DATABASE_URL is a host URL on 127.0.0.1 — which inside a container is
       # the container itself. Interpolating it here breaks `docker compose up`
       # for anyone who followed the quick start.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:-geberit}@db:5432/${POSTGRES_DB:-geberit}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-geberit}?schema=public
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       # No default. A default here is a password published in the repository,
       # which D1 removed from the code; the seed creates no account without it.
@@ -88,7 +90,7 @@ services:
       # DATABASE_URL is a host URL on 127.0.0.1 — which inside a container is
       # the container itself. Interpolating it here breaks `docker compose up`
       # for anyone who followed the quick start.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:-geberit}@db:5432/${POSTGRES_DB:-geberit}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-geberit}?schema=public
       MEILI_HOST: http://search:7700
       MEILI_API_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
       # This file publishes the app's port directly, with nothing in front: no

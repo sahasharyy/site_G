@@ -231,6 +231,12 @@ jobs:
           # Migrations, seed and search index, as `docker compose run --rm migrate` does.
           docker run --rm --network host -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY geberit-migrator:ci
 
+          # The app's own search key, made as the README says — the app then
+          # runs with it, not with the master key.
+          APP_KEY=$(docker run --rm --network host -e MEILI_HOST -e MEILI_MASTER_KEY=$MEILI_API_KEY \
+            geberit-migrator:ci npm run -s meili:key | sed -n 's/^MEILI_API_KEY="\(.*\)"$/\1/p')
+          test -n "$APP_KEY"
+
           # The runtime directory is writable by the user the image runs as.
           docker run --rm --entrypoint sh geberit-web:ci -c 'id && touch /app/var/probe && echo "/app/var is writable"'
 
@@ -245,7 +251,7 @@ jobs:
 
           # As docker-compose.yml runs it: exposed directly, no proxy in front.
           docker run -d --name web --network host \
-            -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY -e ADMIN_SESSION_SECRET -e SITE_URL \
+            -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY="$APP_KEY" -e ADMIN_SESSION_SECRET -e SITE_URL \
             -e TRUSTED_PROXY_COUNT=0 \
             geberit-web:ci
           for i in $(seq 1 60); do

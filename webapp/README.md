@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 322 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 325 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 108 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 109 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -499,21 +499,31 @@ Checked and sound: every Server Action and admin route checks the role;
 login answers in the same time for unknown users; no raw SQL; nothing
 personal is logged; mail headers cannot be injected; `npm audit` is clean.
 
-**Left for the owner** (configuration, or a decision, not code):
-- the app uses the Meilisearch **master key**; production should give it a
-  key limited to the `products` indexes;
-- `docker-compose.yml` defaults the database password to `geberit` (the port
-  is bound to 127.0.0.1) — set `POSTGRES_PASSWORD`;
-- password hashing uses scrypt at Node's default cost (N=16384); OWASP now
-  suggests 2^17 — raising it means rehashing at next sign-in;
-- any editor can apply a `price_overrides` file, while clearing an override
-  and changing the rate are owner-only. Whether that is intended is a
-  decision for the owner.
+Decided by the owner afterwards, and done:
+- **price overrides are applied by the owner only** — an editor may upload
+  and preview the file;
+- **the app has its own search key**: `npm run meili:key` creates one with
+  only the catalogue actions it uses (no key management, dumps or snapshots;
+  indexes "*" because Meilisearch shows the reindex's index swap only to
+  such keys). In production the app warns at startup if it holds a key that
+  can manage keys. `docker-compose.yml` gives the master key to the search
+  service alone;
+- **no default database password**: `docker-compose.yml` refuses to start
+  without `POSTGRES_PASSWORD`.
+
+Still open: password hashing uses scrypt at Node's default cost (N=16384);
+OWASP now suggests more — raising it means rehashing at the next sign-in.
 
 ## Docker
 
 ```bash
 export ADMIN_SESSION_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+export POSTGRES_PASSWORD=$(openssl rand -hex 16)       # no default any more
+export MEILI_MASTER_KEY=$(openssl rand -hex 24)        # the search service's only
+docker compose up -d search
+# The app's own search key, with only the actions it needs:
+export MEILI_API_KEY=$(docker compose run --rm -e MEILI_HOST=http://search:7700 \
+  -e MEILI_MASTER_KEY migrate npm run -s meili:key | sed -n 's/^MEILI_API_KEY="\(.*\)"$/\1/p')
 docker compose up --build          # http://localhost:3000
 ```
 

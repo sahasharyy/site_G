@@ -52,7 +52,7 @@ export async function generateMetadata(props: {
       siteName: SITE_NAME,
       title: `${p.nameUk} — ${p.article}`,
       description,
-      images: p.photos[0] ? [p.photos[0].url] : undefined,
+      images: p.photos[0] ? [p.photos[0].src] : undefined,
     },
   };
 }
@@ -79,7 +79,7 @@ export default async function ProductPage(props: {
     mpn: p.article,
     brand: { "@type": "Brand", name: "Geberit" },
     ...(p.description ? { description: p.description } : {}),
-    ...(p.photos.length > 0 ? { image: p.photos.map((m) => m.url) } : {}),
+    ...(p.photos.length > 0 ? { image: p.photos.map((m) => m.src) } : {}),
     ...(p.category ? { category: p.category.nameUk } : {}),
     offers: {
       "@type": "Offer",

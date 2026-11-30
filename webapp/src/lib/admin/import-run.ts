@@ -18,7 +18,7 @@
  */
 
 import { mkdir, writeFile, readFile, readdir, stat, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
@@ -30,6 +30,16 @@ import {
 } from "@/lib/import";
 
 export const STAGING_DIR = process.env.IMPORT_STAGING_DIR ?? "var/imports";
+
+/**
+ * Absolute, and resolved once. A relative path built at call time makes the
+ * bundler's static tracing give up and include the entire project in the
+ * standalone output the Dockerfile ships. The path is runtime-configurable by
+ * design, hence the documented opt-out.
+ */
+function stagingRoot(): string {
+  return resolve(/*turbopackIgnore: true*/ process.cwd(), STAGING_DIR);
+}
 
 /** Staged files older than this are swept: an abandoned preview is not data. */
 const STAGE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -111,7 +121,7 @@ function stagedPath(id: string): string {
   // The id is generated here and never comes from a user, but a path is a path:
   // anything that is not a plain UUID is refused rather than joined.
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad staging id");
-  return join(STAGING_DIR, `${id}.csv`);
+  return join(stagingRoot(), `${id}.csv`);
 }
 
 /** Write an uploaded file to the staging area and return its handle. */
@@ -120,7 +130,7 @@ export async function stageUpload(
   fileName: string,
   bytes: Buffer
 ): Promise<StagedFile> {
-  await mkdir(STAGING_DIR, { recursive: true });
+  await mkdir(stagingRoot(), { recursive: true });
   const id = randomUUID();
   const path = stagedPath(id);
   await writeFile(path, bytes);
@@ -155,9 +165,10 @@ export async function discardStaged(id: string): Promise<void> {
 export async function sweepStaging(now = Date.now()): Promise<number> {
   let removed = 0;
   try {
-    for (const name of await readdir(STAGING_DIR)) {
-      const path = join(STAGING_DIR, name);
-      const info = await stat(path).catch(() => null);
+    const root = stagingRoot();
+    for (const name of await readdir(/*turbopackIgnore: true*/ root)) {
+      const path = join(root, name);
+      const info = await stat(/*turbopackIgnore: true*/ path).catch(() => null);
       if (info && now - info.mtimeMs > STAGE_TTL_MS) {
         await unlink(path).catch(() => {});
         removed++;

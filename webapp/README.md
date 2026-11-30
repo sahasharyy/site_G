@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 202 tests — import gateway, pricing, search, URL state, cart, personal data
+npm test                    # 228 tests — import gateway, pricing, search, URL state, cart, personal data
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 75 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 78 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -262,6 +262,47 @@ The checker walks real URLs and compares the served HTML against expectations
 **transcribed by hand from the table above**, rather than by asking the policy
 what the policy thinks — a checker that computes its own expectations passes
 just as happily with the policy broken.
+
+## Images
+
+**The mirror does not run yet, and that is deliberate.** The roadmap records an
+unanswered legal question (§2.1): Саніка is not an official Geberit dealer, and
+whether it may reproduce the manufacturer's photography has not been settled in
+writing. So the gate is code, not a note somebody may not read:
+`scripts/mirror-media.ts` refuses to run unless **both**
+`MEDIA_MIRROR_LEGAL_CLEARANCE=granted` is set and `--confirm` is typed.
+`--dry-run` is always allowed.
+
+```bash
+npm run mirror:media -- --dry-run             # always safe; changes nothing
+npm run mirror:media -- --limit 20 --confirm  # the first twenty, to check by hand
+```
+
+Until then every media row points at the manufacturer's URL and the storefront
+serves exactly that — which is why **srcset is emitted only for derivatives that
+actually exist**. Naming files that were never generated would turn a working
+image into a broken one on every device whose width picked a missing variant.
+
+The pipeline is finished. WebP at four fixed widths — fixed, so the CDN caches a
+known number of objects. Never upscaled. EXIF orientation applied before
+resizing. Keys are content-addressed from the source URL, so a re-run is
+idempotent and a changed source gets a new key: nothing to invalidate at the CDN.
+
+A `media` import replaces its rows wholesale, so mirror state is carried across
+it by `(productId, url)`. Without that, a routine re-import that changed nothing
+would silently require every image to be re-fetched, re-encoded and re-uploaded.
+A row whose URL changed inherits nothing: derivatives belong to the URL that
+produced them.
+
+Storage is one interface, two drivers: local files under `var/media/` for
+development and the tests, and any S3-compatible store with `MEDIA_CDN_URL` in
+front for production. Images are never in the database.
+
+> **Not yet verified against a live endpoint.** The S3 driver signs its own
+> requests (Signature V4) rather than adding an SDK for four HTTP calls. Its
+> structure and determinism are tested — every input that should change the
+> signature does — but no bucket has ever accepted one of these requests.
+> **One upload against the real bucket is required before relying on it.**
 
 ## Prices
 

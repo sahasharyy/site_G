@@ -241,3 +241,59 @@ describe("the context the panel builds for validation", () => {
     assert.equal(forProducts.currentPrices, undefined);
   });
 });
+
+describe("an import does not throw away mirrored media", () => {
+  async function importFile(kind: "products" | "media", file: string) {
+    const ctx = await buildValidationContext(db.prisma, kind);
+    const result = validateImport(kind, await fixture(file), ctx);
+    assert.notEqual(result.verdict, "rejected", `${file} should validate`);
+    await applyImport(db.prisma, result, { fileName: file, confirmedBy: "test", search: NO_SEARCH_INDEX, timeoutMs: 60_000 });
+  }
+
+  test("derivatives survive a media file that changed nothing", async () => {
+    // Media rows are replaced wholesale on import. Without carrying the
+    // mirroring bookkeeping across, a routine re-import would silently require
+    // some 8 000 images to be fetched, re-encoded and re-uploaded — expensive,
+    // legally gated, and invisible: the storefront would fall back to the
+    // manufacturer's URLs and look fine.
+    await importFile("products", "products_valid.csv");
+    await importFile("media", "media.csv");
+    const media = await db.prisma.media.findFirst({ where: { type: "PHOTO" } });
+    assert.ok(media, "the fixture produced no media rows");
+
+    await db.prisma.media.update({
+      where: { id: media.id },
+      data: { storageKey: "media/abc123/original.jpg", mirroredAt: new Date(), width: 1600, height: 1200, variants: [400, 800, 1200] },
+    });
+
+    await importFile("media", "media.csv");
+
+    const after = await db.prisma.media.findFirst({ where: { productId: media.productId, url: media.url } });
+    assert.ok(after, "the media row did not come back");
+    assert.notEqual(after.mirroredAt, null, "the import discarded the mirror state");
+    assert.deepEqual(after.variants, [400, 800, 1200]);
+    assert.equal(after.storageKey, "media/abc123/original.jpg");
+    assert.equal(after.width, 1600);
+  });
+
+  test("a row whose URL changed inherits nothing", async () => {
+    // Derivatives belong to the URL that produced them; carrying them onto a
+    // different URL would serve one product's photograph for another's.
+    await importFile("products", "products_valid.csv");
+    await importFile("media", "media.csv");
+    const media = await db.prisma.media.findFirst({ where: { type: "PHOTO" } });
+    assert.ok(media);
+
+    await db.prisma.media.update({
+      where: { id: media.id },
+      data: { url: `${media.url}?different`, storageKey: "media/other/original.jpg", mirroredAt: new Date(), variants: [400] },
+    });
+
+    await importFile("media", "media.csv");
+
+    const restored = await db.prisma.media.findFirst({ where: { productId: media.productId, url: media.url } });
+    assert.ok(restored, "the feed's row should be back");
+    assert.equal(restored.mirroredAt, null, "mirror state was inherited across a changed URL");
+    assert.deepEqual(restored.variants, []);
+  });
+});

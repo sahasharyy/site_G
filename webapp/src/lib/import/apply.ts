@@ -319,7 +319,21 @@ export async function applyImport(
             "attribute"
           );
           break;
-        case "media":
+        case "media": {
+          // Media rows are replaced wholesale, which would throw away the
+          // mirroring bookkeeping stored on them — and re-mirroring some 8 000
+          // images at four sizes is not something to do because a routine
+          // media file was re-imported with nothing changed in it.
+          //
+          // Carried across by (productId, url): the storage key is
+          // content-addressed from the URL, so an unchanged URL still has its
+          // derivatives in the bucket. A URL that changed inherits nothing —
+          // derivatives belong to the URL that produced them.
+          const mirrored = await tx.media.findMany({
+            where: { mirroredAt: { not: null } },
+            select: { productId: true, url: true, storageKey: true, mirroredAt: true, width: true, height: true, variants: true },
+          });
+
           counts = await replacePerArticle(
             tx,
             result.rows,
@@ -331,7 +345,21 @@ export async function applyImport(
             }),
             "media"
           );
+
+          for (const row of mirrored) {
+            await tx.media.updateMany({
+              where: { productId: row.productId, url: row.url },
+              data: {
+                storageKey: row.storageKey,
+                mirroredAt: row.mirroredAt,
+                width: row.width,
+                height: row.height,
+                variants: row.variants,
+              },
+            });
+          }
           break;
+        }
         case "translations":
           counts = await replacePerArticle(
             tx,

@@ -12,6 +12,7 @@ import { resolvePrice, type ResolvedPrice } from "./pricing";
 import { getEurRate } from "./settings";
 import { NUMERIC_ATTRIBUTES, COMPATIBILITY_KEY } from "./import/dictionaries";
 import { pickTranslation, type Locale } from "./locale";
+import { imageSource, type ImageSource } from "./media/urls";
 
 /**
  * The three states the contract distinguishes, and nothing else.
@@ -53,7 +54,7 @@ export interface ProductPageData {
   specs: ProductAttribute[];
   /** Numeric attributes, kept apart so they can be shown as a dimensions table. */
   dimensions: ProductAttribute[];
-  photos: { url: string; type: string }[];
+  photos: (ImageSource & { type: string })[];
   documents: { url: string; type: string }[];
   description: string | null;
   /** Present when `lifecycle = REPLACED` and the successor is published. */
@@ -158,7 +159,11 @@ export async function productBySlug(slug: string, locale: Locale = "uk"): Promis
     dimensions: p.attributes
       .filter((a) => isNumeric(a.key))
       .map((a) => ({ key: a.key, value: a.value, unit: a.unit })),
-    photos: p.media.filter((m) => m.type === "PHOTO" || m.type === "SCHEME").map((m) => ({ url: m.url, type: m.type })),
+    // Responsive sources: srcset only for derivatives that exist, so an
+    // un-mirrored image still resolves to the manufacturer's own file.
+    photos: p.media
+      .filter((m) => m.type === "PHOTO" || m.type === "SCHEME")
+      .map((m) => ({ ...imageSource(m), type: m.type })),
     documents: p.media
       .filter((m) => m.type === "MANUAL" || m.type === "DATASHEET")
       .map((m) => ({ url: m.url, type: m.type })),

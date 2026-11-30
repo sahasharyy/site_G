@@ -200,17 +200,20 @@ export function ProductView({ product, locale }: { product: ProductPageData; loc
         <div style={{ flex: "1 1 380px", minWidth: 300, display: "flex", flexDirection: "column", gap: 10 }}>
           {p.photos.length > 0 ? (
             <>
-              {/* Plain <img> on purpose. next/image wants remotePatterns for
-                  every host and its own loader; media is still pointed at the
-                  supplier's URLs, and moving it to object storage with WebP and
-                  responsive sizes is E1. Optimising against a placeholder CDN
-                  now would be configuration we would have to undo. */}
+              {/* A plain <img>, still deliberately. next/image would want its
+                  own loader and a remotePatterns entry per supplier host, and
+                  would re-optimise files this project already generates as WebP
+                  at fixed widths — a second optimiser over the first. srcSet is
+                  emitted only when those derivatives exist; until the mirror
+                  has run, this is the manufacturer's own URL and no srcset. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={p.photos[0].url}
+                src={p.photos[0].src}
+                {...(p.photos[0].srcSet ? { srcSet: p.photos[0].srcSet } : {})}
+                sizes="(max-width: 760px) 100vw, 380px"
                 alt={p.nameUk}
-                width={760}
-                height={570}
+                width={p.photos[0].width ?? 760}
+                height={p.photos[0].height ?? 570}
                 style={{ width: "100%", height: "auto", border: "1px solid var(--color-divider)" }}
               />
               {p.photos.length > 1 && (
@@ -218,11 +221,14 @@ export function ProductView({ product, locale }: { product: ProductPageData; loc
                   {p.photos.slice(1).map((m) => (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      key={m.url}
-                      src={m.url}
+                      key={m.src}
+                      src={m.src}
+                      {...(m.srcSet ? { srcSet: m.srcSet } : {})}
+                      sizes="110px"
                       alt={`${p.nameUk} — ${m.type === "SCHEME" ? "схема" : "фото"}`}
                       width={110}
                       height={82}
+                      loading="lazy"
                       style={{ width: 110, height: "auto", border: "1px solid var(--color-divider)" }}
                     />
                   ))}

@@ -303,12 +303,34 @@ model Media {
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  /// The manufacturer's URL, as it arrived in the `media` file. Kept even after
+  /// mirroring, so a derivative can always be rebuilt from its source.
   url       String
   sortOrder Int       @default(1)
   type      MediaType @default(PHOTO)
 
+  // ── Mirroring (E1) ─────────────────────────────────────────────────────────
+  // Populated only by `scripts/mirror-media.ts`, which refuses to run until
+  // the legal question about the manufacturer's photography has an answer
+  // (roadmap §2.1). Until then these stay null and the storefront serves the
+  // original URL — exactly the behaviour to fall back to.
+
+  /// Key of the mirrored original inside our object storage.
+  storageKey String?
+  mirroredAt DateTime?
+
+  /// Intrinsic size, so a browser can reserve the space before the file arrives.
+  width  Int?
+  height Int?
+
+  /// Widths of the WebP derivatives that exist. Empty means none, and srcset
+  /// is not emitted — pointing a browser at derivatives that do not exist would
+  /// be worse than serving one large original.
+  variants Int[] @default([])
+
   @@unique([productId, url])
   @@index([productId])
+  @@index([mirroredAt])
 }
 
 // ── Translations and editorial content ───────────────────────────────────────

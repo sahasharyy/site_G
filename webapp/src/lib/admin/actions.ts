@@ -16,7 +16,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-guard";
-import { setEurRate } from "@/lib/settings";
+import { getEurRate, parseRate, rateChangeNeedsConfirmation, setEurRate } from "@/lib/settings";
 import { clearPriceOverride } from "@/lib/import";
 import { erasePersonalData, isExpired, recordAccess } from "./personal-data";
 import { clientIp } from "@/lib/rate-limit";
@@ -53,10 +53,25 @@ function str(form: FormData, key: string): string {
  */
 export async function setRateAction(form: FormData): Promise<void> {
   const { who } = await require("OWNER");
-  const value = str(form, "rate").replace(",", ".");
+  const next = parseRate(str(form, "rate"));
+  if (!next) redirect("/admin/settings?error=rate");
+
+  // A large move is saved only when the same value comes back confirmed. The
+  // confirmation names the value, so agreeing to one number cannot be replayed
+  // to save another.
+  let current: Prisma.Decimal | null = null;
+  try {
+    current = await getEurRate(prisma);
+  } catch {
+    current = null;
+  }
+  const confirmed = str(form, "confirm") === next.toString();
+  if (rateChangeNeedsConfirmation(current, next) && !confirmed) {
+    redirect(`/admin/settings?confirm=${encodeURIComponent(next.toString())}`);
+  }
 
   try {
-    await setEurRate(prisma, value, who);
+    await setEurRate(prisma, next.toString(), who);
   } catch {
     redirect("/admin/settings?error=rate");
   }

@@ -163,8 +163,9 @@ describe("changing the EUR rate reprices the storefront", () => {
     const settings = await get("/admin/settings");
     const action = actionIdFor(settings, 'name="rate"');
 
+    // Confirmed explicitly: 40 → 60 is a large move (see the next describe).
     const at = async (rate: string): Promise<number> => {
-      const res = await post("/admin/settings", { [action]: "", rate });
+      const res = await post("/admin/settings", { [action]: "", rate, confirm: rate });
       assert.equal(res.status, 303, "saving the rate should redirect");
       assert.match(res.headers.get("location") ?? "", /saved=1/);
       return offerPrice(await get(`/uk/product/${product.slug}`, false));
@@ -196,6 +197,58 @@ describe("changing the EUR rate reprices the storefront", () => {
     // is worse than a refusal, because the storefront would render it.
     const row = await prisma.setting.findUniqueOrThrow({ where: { key: "eur_rate" } });
     assert.ok(Number(row.value) > 0);
+  });
+});
+
+describe("a large change of the EUR rate is confirmed before it reprices anything (QA H1)", () => {
+  const rateNow = async () => (await prisma.setting.findUniqueOrThrow({ where: { key: "eur_rate" } })).value;
+  const setTo = async (action: string, rate: string) => post("/admin/settings", { [action]: "", rate, confirm: rate });
+
+  test("a hundredfold typo is not saved — it comes back for confirmation, with the damage shown", async () => {
+    const settings = await get("/admin/settings");
+    const action = actionIdFor(settings, 'name="rate"');
+    await setTo(action, "45");
+
+    // "4550" for "45.50": the mistake that reprices the catalogue ×100.
+    const res = await post("/admin/settings", { [action]: "", rate: "4550" });
+    assert.equal(res.status, 303);
+    assert.match(res.headers.get("location") ?? "", /confirm=4550/);
+    assert.equal(await rateNow(), "45", "the typo reached the storefront without a second look");
+
+    const page = await get("/admin/settings?confirm=4550");
+    assert.match(page, /Підтвердіть зміну курсу/);
+    assert.match(page, /\+10\s?011%/, "the size of the change is shown");
+    assert.match(page, /156\s?600(<!-- -->)? ₴<\/strong> →(<!-- -->)? <strong>15\s?834\s?000/, "and what it does to a live price");
+    assert.match(page, /name="confirm" value="4550"/);
+  });
+
+  test("confirming one value cannot save another", async () => {
+    const settings = await get("/admin/settings");
+    const action = actionIdFor(settings, 'name="rate"');
+    await setTo(action, "45");
+    const res = await post("/admin/settings", { [action]: "", rate: "4550", confirm: "455" });
+    assert.match(res.headers.get("location") ?? "", /confirm=4550/);
+    assert.equal(await rateNow(), "45");
+  });
+
+  test("the confirmed value is saved", async () => {
+    const settings = await get("/admin/settings");
+    const action = actionIdFor(settings, 'name="rate"');
+    await setTo(action, "45");
+    const res = await setTo(action, "60");
+    assert.match(res.headers.get("location") ?? "", /saved=1/);
+    assert.equal(await rateNow(), "60");
+    await setTo(action, "45");
+  });
+
+  test("an ordinary quarterly move is saved straight away", async () => {
+    const settings = await get("/admin/settings");
+    const action = actionIdFor(settings, 'name="rate"');
+    await setTo(action, "45");
+    const res = await post("/admin/settings", { [action]: "", rate: "46,20" });
+    assert.match(res.headers.get("location") ?? "", /saved=1/);
+    assert.equal(await rateNow(), "46.2");
+    await setTo(action, "45");
   });
 });
 

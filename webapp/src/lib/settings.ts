@@ -38,6 +38,37 @@ export async function getEurRate(db: Db): Promise<Prisma.Decimal> {
 }
 
 /** Set the EUR rate, recording who changed it. */
+/**
+ * How far the rate may move in one save without a second look (QA, H1).
+ *
+ * The rate changes by a few percent a quarter. A tenfold or hundredfold change
+ * is almost always a typo — "4550" for "45.50" — and it reprices the whole
+ * storefront the moment it is saved. Above this, the panel asks first.
+ */
+export const RATE_CONFIRM_THRESHOLD = 0.1;
+
+/** Parse an admin-typed rate ("45,50" or "45.50"); null if it is not a positive number. */
+export function parseRate(value: string): Prisma.Decimal | null {
+  const cleaned = value.trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) return null;
+  const rate = new Prisma.Decimal(cleaned);
+  return rate.isFinite() && rate.greaterThan(0) ? rate : null;
+}
+
+/**
+ * Whether moving from `current` to `next` needs an explicit confirmation:
+ * a relative change above the threshold, either way. A first rate (no current
+ * one) does not — there is nothing on the storefront to get wrong yet.
+ */
+export function rateChangeNeedsConfirmation(
+  current: Prisma.Decimal | null,
+  next: Prisma.Decimal,
+  threshold = RATE_CONFIRM_THRESHOLD
+): boolean {
+  if (!current || current.lessThanOrEqualTo(0)) return false;
+  return next.minus(current).abs().dividedBy(current).greaterThan(threshold);
+}
+
 export async function setEurRate(db: Db, value: string, updatedBy: string): Promise<void> {
   const rate = new Prisma.Decimal(value);
   if (!rate.isFinite() || rate.lessThanOrEqualTo(0)) {

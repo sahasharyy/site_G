@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { getEurRate, SETTING_EUR_RATE } from "@/lib/settings";
+import { getEurRate, parseRate, RATE_CONFIRM_THRESHOLD, SETTING_EUR_RATE } from "@/lib/settings";
 import { setRateAction } from "@/lib/admin/actions";
 import { PageTitle, Panel, Notice, Label, inputStyle } from "@/components/admin/ui";
 import { isOwner } from "@/lib/admin-guard";
@@ -38,6 +39,18 @@ export default async function SettingsPage(props: {
     rate = null;
   }
 
+  // A large change comes back here to be confirmed (see setRateAction).
+  const proposed = typeof params.confirm === "string" ? parseRate(params.confirm) : null;
+  const changePct =
+    proposed && rate
+      ? `${(((Number(proposed) - Number(rate)) / Number(rate)) * 100).toLocaleString("uk-UA", {
+          maximumFractionDigits: 0,
+          signDisplay: "always",
+        })}%`
+      : "";
+  const uah = (eur: number, r: number) =>
+    (eur * r).toLocaleString("uk-UA", { maximumFractionDigits: 0 });
+
   return (
     <div>
       <PageTitle hint="Курс оновлюється вручну раз на кілька кварталів. Гривневі ціни ніде не зберігаються — вони рахуються з цього курсу під час рендеру, тому зміна діє одразу на всій вітрині.">
@@ -53,6 +66,34 @@ export default async function SettingsPage(props: {
           Курс не встановлено — сторінки з цінами не рендеряться, поки його немає. Це навмисно:
           показати ціну за вигаданим курсом гірше, ніж не показати нічого.
         </Notice>
+      )}
+
+      {proposed && rate && (
+        <Panel style={{ maxWidth: 520, marginBottom: 16, borderColor: "var(--color-danger, #b3261e)" }}>
+          <Label>Підтвердіть зміну курсу</Label>
+          <p style={{ fontSize: 15, lineHeight: 1.6, margin: "0 0 10px" }}>
+            Курс зміниться з <strong>{rate}</strong> на <strong>{proposed.toString()}</strong> —{" "}
+            <strong>{changePct}</strong>
+            . Це більше ніж {RATE_CONFIRM_THRESHOLD * 100}% за раз — часто так виглядає зайва чи
+            пропущена цифра.
+          </p>
+          {sample && (
+            <p style={{ fontSize: 14, lineHeight: 1.6, margin: "0 0 14px" }}>
+              {sample.article}: <strong>{uah(Number(sample.priceEur), Number(rate))} ₴</strong> →{" "}
+              <strong>{uah(Number(sample.priceEur), Number(proposed))} ₴</strong> на вітрині, одразу.
+            </p>
+          )}
+          <form action={setRateAction} style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <input type="hidden" name="rate" value={proposed.toString()} />
+            <input type="hidden" name="confirm" value={proposed.toString()} />
+            <button type="submit" className="btn" style={{ padding: "9px 18px" }}>
+              Так, змінити на {proposed.toString()}
+            </button>
+            <Link href="/admin/settings" style={{ fontSize: 14 }}>
+              Скасувати
+            </Link>
+          </form>
+        </Panel>
       )}
 
       <Panel style={{ maxWidth: 520 }}>

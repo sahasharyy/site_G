@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { withinRetention, RETENTION_DAYS } from "@/lib/admin/personal-data";
 import {
   PageTitle,
   Panel,
@@ -31,9 +32,15 @@ export default async function RequestsPage(props: {
   const status = typeof params.status === "string" ? params.status : "";
   const page = Math.max(1, Number.parseInt(String(params.page ?? "1"), 10) || 1);
 
-  const where = (STATUSES as readonly string[]).includes(status)
-    ? { status: status as (typeof STATUSES)[number] }
-    : {};
+  // Retention is applied at read time, not only by the nightly sweep: a request
+  // past its window stops being visible on the day it falls due, whether or not
+  // the scheduled task has run.
+  const where = {
+    ...withinRetention(),
+    ...((STATUSES as readonly string[]).includes(status)
+      ? { status: status as (typeof STATUSES)[number] }
+      : {}),
+  };
 
   const [requests, total, counts] = await Promise.all([
     prisma.orderRequest.findMany({
@@ -48,11 +55,12 @@ export default async function RequestsPage(props: {
         status: true,
         name: true,
         company: true,
+        anonymizedAt: true,
         _count: { select: { items: true } },
       },
     }),
     prisma.orderRequest.count({ where }),
-    prisma.orderRequest.groupBy({ by: ["status"], _count: true }),
+    prisma.orderRequest.groupBy({ by: ["status"], _count: true, where: withinRetention() }),
   ]);
 
   const countOf = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
@@ -60,7 +68,9 @@ export default async function RequestsPage(props: {
 
   return (
     <div>
-      <PageTitle hint="Сайт не оформлює замовлення і не виставляє рахунки. Це заявки: менеджер зв'язується з клієнтом, узгоджує наявність і виставляє рахунок у 1С.">
+      <PageTitle
+        hint={`Сайт не оформлює замовлення і не виставляє рахунки. Це заявки: менеджер зв'язується з клієнтом, узгоджує наявність і виставляє рахунок у 1С. Персональні дані зберігаються ${RETENTION_DAYS} днів — старші заявки не показуються тут і очищаються плановою задачею.`}
+      >
         Заявки
       </PageTitle>
 
@@ -111,9 +121,17 @@ export default async function RequestsPage(props: {
                       {r.createdAt.toISOString().slice(0, 16).replace("T", " ")}
                     </td>
                     <td style={tdStyle}>
-                      {r.name}
-                      {r.company && (
-                        <div style={{ fontSize: 12, opacity: 0.7 }}>{r.company}</div>
+                      {r.anonymizedAt ? (
+                        <span style={{ opacity: 0.55, fontStyle: "italic" }}>
+                          персональні дані видалено
+                        </span>
+                      ) : (
+                        <>
+                          {r.name}
+                          {r.company && (
+                            <div style={{ fontSize: 12, opacity: 0.7 }}>{r.company}</div>
+                          )}
+                        </>
                       )}
                     </td>
                     <td style={tdStyle}>{r._count.items}</td>

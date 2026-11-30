@@ -38,11 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 187 tests — import gateway, pricing, search, URL state, cart
+npm test                    # 202 tests — import gateway, pricing, search, URL state, cart, personal data
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
-npm run test:e2e            # 70 tests — the site over HTTP + a real browser with JS off
+npm run load:fixtures       # the test catalogue, through the real import gateway
+npm run test:e2e            # 75 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -348,6 +349,45 @@ it is refused.
 
 Not here, and not returning: promo codes, bundles, reviews, stores, warranty
 registration.
+
+## Personal data
+
+The only personal data this site holds is in a customer request. Legal pages
+without technical controls underneath them are worth nothing, so all four rules
+are code rather than prose.
+
+**The fields, in full** — name, phone, email, company, ЄДРПОУ/ІПН, city,
+branch, address, comment. That list lives in one constant, `PERSONAL_FIELDS`,
+and a test asserts it matches the columns that actually exist: a field added
+later and quietly missed by erasure would make "we delete your data" untrue by
+omission rather than by intent.
+
+**Minimisation** happens at the point of write: only the fields the chosen
+delivery method needs are stored at all.
+
+**Retention** is a year by default (`REQUEST_RETENTION_DAYS`), enforced at
+*read* time as well as by the sweep. A request past its window vanishes from the
+list, from the dashboard count, and its own URL answers 404 — on the day it falls
+due, whether or not the scheduled job has run. Server Actions refuse it too:
+hiding a form is not the same as refusing the request.
+
+```bash
+npm run purge:personal-data              # erase everything past the window
+npm run purge:personal-data -- --dry-run # say what would go, change nothing
+```
+
+The sweep is what makes the data actually *go* — data that is only hidden is
+still in the next database dump. It exits non-zero if anything past the window
+still holds personal data.
+
+**Erasure on request** is an owner-only, irreversible button on the request. It
+clears the personal columns and keeps the number, date, status and lines, which
+identify a transaction rather than a person.
+
+**The access journal** records who opened a request, when and from where. It is
+written before the details render, lives in its own table, and **survives the
+request being deleted** — otherwise erasing a request would also erase the
+evidence of who had read it. A journal write can never fail a page render.
 
 ## Admin security
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
+import { withinRetention } from "@/lib/admin/personal-data";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,10 @@ export default async function AdminDashboard() {
     prisma.product.count({ where: { isPublished: true } }),
     prisma.product.count({ where: { missingInFeed: true } }),
     prisma.priceOverride.count(),
-    prisma.orderRequest.count({ where: { status: "NEW" } }),
+    // Retention applies here too. Without it the dashboard says "5 new" and the
+    // list it links to shows 4, with no way to reach the fifth — the number and
+    // the page it points at have to agree.
+    prisma.orderRequest.count({ where: { ...withinRetention(), status: "NEW" } }),
     prisma.importLog.findFirst({ orderBy: { startedAt: "desc" } }),
   ]);
 

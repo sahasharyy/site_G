@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
-import { setRequestStatusAction } from "@/lib/admin/actions";
+import { setRequestStatusAction, erasePersonalDataAction } from "@/lib/admin/actions";
+import { accessLogFor, isExpired, recordAccess, RETENTION_DAYS } from "@/lib/admin/personal-data";
+import { getAdminSession, isOwner } from "@/lib/admin-guard";
+import { headers } from "next/headers";
+import { clientIp } from "@/lib/rate-limit";
 import {
   PageTitle,
   Panel,
@@ -50,6 +54,34 @@ export default async function RequestPage(props: {
   });
   if (!request) notFound();
 
+  // Past its retention window, a request is gone as far as the panel is
+  // concerned — 404, not a page with the data still on it and a warning above.
+  if (isExpired(request.createdAt)) notFound();
+
+  // Written before the details render, so a page that was displayed is a page
+  // that was recorded. Access is the reading of the data, not only changing it.
+  const session = await getAdminSession();
+  const actor = session
+    ? ((
+        await prisma.adminUser.findUnique({
+          where: { id: session.uid },
+          select: { username: true },
+        })
+      )?.username ?? `#${session.uid}`)
+    : "unknown";
+
+  if (!request.anonymizedAt) {
+    await recordAccess(prisma, {
+      requestId: request.id,
+      requestNo: request.no,
+      actor,
+      action: "VIEW",
+      ip: clientIp(await headers()),
+    });
+  }
+
+  const [owner, journal] = await Promise.all([isOwner(), accessLogFor(prisma, request.id)]);
+
   const rate = await getEurRate(prisma).catch(() => null);
   const totalEur = request.items.reduce((s, i) => s + Number(i.priceEurSnap) * i.qty, 0);
 
@@ -73,10 +105,22 @@ export default async function RequestPage(props: {
       </div>
 
       {params.saved === "status" && <Notice kind="ok">Статус змінено.</Notice>}
+      {params.saved === "erased" && (
+        <Notice kind="ok">Персональні дані видалено. Номер, дата, статус і позиції збережені.</Notice>
+      )}
+      {request.anonymizedAt && (
+        <Notice kind="warn">
+          Персональні дані цієї заявки видалено {request.anonymizedAt.toISOString().slice(0, 10)}.
+          Лишились номер, дата, статус і позиції — записи про операцію, а не про людину.
+        </Notice>
+      )}
 
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
         <Panel style={{ flex: "1 1 320px", minWidth: 300 }}>
           <h2 style={{ font: "600 15px/1.2 var(--font-heading)", margin: "0 0 14px" }}>Клієнт</h2>
+          {request.anonymizedAt && (
+            <p style={{ fontSize: 14, opacity: 0.6, fontStyle: "italic" }}>Контактні дані видалено.</p>
+          )}
           {field("Ім'я", request.name)}
           {field("Телефон", request.phone)}
           {field("E-mail", request.email)}
@@ -197,6 +241,55 @@ export default async function RequestPage(props: {
           Ціни орієнтовні. Остаточна фіксується при виставленні рахунку.
         </p>
       </Panel>
+
+      <Panel style={{ marginTop: 16 }}>
+        <h2 style={{ font: "600 15px/1.2 var(--font-heading)", margin: "0 0 4px" }}>Журнал доступу</h2>
+        <p style={{ fontSize: 12, margin: "0 0 12px", color: "color-mix(in srgb,var(--color-text) 62%,transparent)" }}>
+          Хто відкривав цю заявку і що робив. Журнал живе окремо від заявки й переживає її видалення —
+          інакше стирання даних стирало б і слід того, хто їх читав.
+        </p>
+        <div style={{ overflowX: "auto", maxHeight: 300, overflowY: "auto" }}>
+          <table style={tableStyle}>
+            <thead>
+              <tr>
+                <th style={thStyle}>Коли</th>
+                <th style={thStyle}>Хто</th>
+                <th style={thStyle}>Дія</th>
+                <th style={thStyle}>IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {journal.map((entry) => (
+                <tr key={entry.id}>
+                  <td style={{ ...tdStyle, ...monoStyle }}>{entry.at.toISOString().slice(0, 19).replace("T", " ")}</td>
+                  <td style={tdStyle}>{entry.actor}</td>
+                  <td style={{ ...tdStyle, ...monoStyle }}>{entry.action}</td>
+                  <td style={{ ...tdStyle, ...monoStyle }}>{entry.ip ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      {owner && !request.anonymizedAt && (
+        <Panel style={{ marginTop: 16 }}>
+          <h2 style={{ font: "600 15px/1.2 var(--font-heading)", margin: "0 0 4px" }}>
+            Видалення на запит клієнта
+          </h2>
+          <p style={{ fontSize: 13, margin: "0 0 12px", lineHeight: 1.55, maxWidth: "62ch" }}>
+            Прибирає ім&apos;я, телефон, e-mail, реквізити, адресу й коментар. Номер, дата, статус і
+            позиції лишаються. Дію неможливо скасувати. Автоматично те саме відбувається через{" "}
+            {RETENTION_DAYS} днів.
+          </p>
+          <form action={erasePersonalDataAction}>
+            <input type="hidden" name="id" value={request.id} />
+            <button type="submit" className="btn-ghost" style={{ padding: "8px 16px", color: "#b3261e", borderColor: "#b3261e" }}>
+              Видалити персональні дані
+            </button>
+          </form>
+        </Panel>
+      )}
     </div>
   );
 }

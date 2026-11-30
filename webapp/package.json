@@ -13,6 +13,8 @@
     "test": "tsx --env-file-if-exists=.env --test test/*.test.ts",
     "reindex": "tsx --env-file-if-exists=.env scripts/reindex.ts",
     "check:indexing": "tsx --env-file-if-exists=.env scripts/check-indexing.ts",
+    "purge:personal-data": "tsx --env-file-if-exists=.env scripts/purge-personal-data.ts",
+    "load:fixtures": "tsx --env-file-if-exists=.env scripts/load-fixtures.ts",
     "test:e2e": "tsx --env-file-if-exists=.env --test test/e2e/*.test.ts"
   },
   "dependencies": {

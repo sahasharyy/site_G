@@ -18,6 +18,8 @@ import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-guard";
 import { setEurRate } from "@/lib/settings";
 import { clearPriceOverride } from "@/lib/import";
+import { erasePersonalData, isExpired, recordAccess } from "./personal-data";
+import { clientIp } from "@/lib/rate-limit";
 import type { AdminRole } from "@/lib/admin-auth";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -186,18 +188,62 @@ export async function saveContentAction(form: FormData): Promise<void> {
 const REQUEST_STATUSES = ["NEW", "IN_PROGRESS", "INVOICED", "CLOSED", "CANCELLED"] as const;
 
 export async function setRequestStatusAction(form: FormData): Promise<void> {
-  await require();
+  const { who } = await require();
   const id = str(form, "id");
   const status = str(form, "status");
   if (!(REQUEST_STATUSES as readonly string[]).includes(status)) {
     redirect("/admin/requests?error=bad_status");
   }
 
-  await prisma.orderRequest.updateMany({
+  const request = await prisma.orderRequest.findUnique({
+    where: { id },
+    select: { no: true, createdAt: true },
+  });
+  if (!request) redirect("/admin/requests?error=not_found");
+
+  // Past its retention window a request is gone as far as the panel is
+  // concerned. The detail page answers 404, but a Server Action is a public
+  // endpoint of its own — hiding the form is not the same as refusing the
+  // request, and acting on one here would also journal an access to something
+  // meant to be out of reach.
+  if (isExpired(request!.createdAt)) redirect("/admin/requests?error=not_found");
+
+  await prisma.orderRequest.update({
     where: { id },
     data: { status: status as (typeof REQUEST_STATUSES)[number] },
   });
+
+  // Journalled: touching a request is access to it, whatever was touched.
+  await recordAccess(prisma, {
+    requestId: id,
+    requestNo: request!.no,
+    actor: who,
+    action: "STATUS_CHANGE",
+    ip: clientIp(await headers()),
+  });
+
   redirect(`/admin/requests/${id}?saved=status`);
+}
+
+/**
+ * Erase one request's personal data on the customer's request (D3).
+ *
+ * OWNER only, and irreversible. The contact and invoicing fields go; the
+ * number, date, status and lines stay, because they identify a transaction
+ * rather than a person.
+ */
+export async function erasePersonalDataAction(form: FormData): Promise<void> {
+  const { who } = await require("OWNER");
+  const id = str(form, "id");
+
+  const ok = await erasePersonalData(prisma, id, {
+    actor: who,
+    action: "ERASE",
+    ip: clientIp(await headers()),
+  });
+  if (!ok) redirect("/admin/requests?error=not_found");
+
+  redirect(`/admin/requests/${id}?saved=erased`);
 }
 
 // ── Price overrides ──────────────────────────────────────────────────────────

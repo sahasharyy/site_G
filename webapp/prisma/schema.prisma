@@ -414,8 +414,13 @@ model OrderRequest {
   status    RequestStatus @default(NEW)
 
   // Contact details.
-  name  String
-  phone String
+  //
+  // Nullable because erasure has to be real (D3). A request whose personal data
+  // has been removed — on the customer's request, or by the retention rule —
+  // genuinely has no name and no phone number; storing "deleted" or an empty
+  // string there would be a record that still looks like a person.
+  name  String?
+  phone String?
   email String?
 
   // Invoicing details, for the manager to raise the invoice in 1C.
@@ -430,10 +435,59 @@ model OrderRequest {
 
   comment String?
 
-  items OrderRequestItem[]
+  /// Set when the contact and invoicing fields were erased. The request itself
+  /// survives — its number, date, status and lines are business records and
+  /// carry nothing personal — so a manager's history does not develop holes.
+  anonymizedAt DateTime?
+
+  items  OrderRequestItem[]
+  access RequestAccess[]
 
   @@index([status])
   @@index([createdAt])
+  @@index([anonymizedAt])
+}
+
+/// What somebody did with a request's personal data.
+enum RequestAccessAction {
+  /// Opened the request and saw the contact details.
+  VIEW
+  /// Changed the fulfilment status.
+  STATUS_CHANGE
+  /// Erased the personal fields deliberately.
+  ERASE
+  /// Erased by the retention rule rather than by a person.
+  EXPIRE
+  /// Removed the record entirely.
+  DELETE
+}
+
+/// Who looked at a customer's personal data, and when (D3).
+///
+/// CLAUDE.md requires a journal of access to the contacts and invoicing details
+/// in a request. A separate table with its own lifetime: the journal has to
+/// **outlive the record it describes**, or erasing a request would also erase
+/// the evidence of who had read it — the one thing such a journal is for.
+model RequestAccess {
+  id String @id @default(cuid())
+
+  /// Null once the request is gone; `requestNo` keeps the entry meaningful.
+  requestId String?
+  request   OrderRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+
+  /// The human-readable number, copied so the entry survives deletion. Not
+  /// personal data: it identifies a request, not a person.
+  requestNo String
+
+  /// The admin account that acted, by username.
+  actor  String
+  action RequestAccessAction
+  at     DateTime            @default(now())
+  ip     String?
+
+  @@index([requestId])
+  @@index([at])
+  @@index([actor])
 }
 
 /// One line of a request, with the price snapshotted as it was shown.

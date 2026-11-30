@@ -328,3 +328,133 @@ describe("authorisation, not merely authentication", () => {
     }
   });
 });
+
+describe("personal data leaves a trail (D3)", () => {
+  test("opening a request writes an access-journal entry", async () => {
+    const request = await prisma.orderRequest.create({
+      data: {
+        no: `E2E-${Date.now()}`,
+        name: "Тест Тестенко",
+        phone: "+380 67 000 00 01",
+        ship: "PICKUP",
+        items: { create: [{ articleSnap: "115.770.SI.5", nameSnap: "Sigma20", priceEurSnap: "142.00", qty: 1 }] },
+      },
+    });
+    try {
+      const html = await get(`/admin/requests/${request.id}`);
+      assert.match(html, /Тест Тестенко/, "the request did not render");
+      assert.match(html, /Журнал доступу/, "the page shows no access journal");
+      const journal = await prisma.requestAccess.findMany({ where: { requestId: request.id }, orderBy: { at: "desc" } });
+      assert.ok(journal.length > 0, "opening the request left no journal entry");
+      assert.equal(journal[0].action, "VIEW");
+      assert.equal(journal[0].actor, USERNAME, "the journal did not record who looked");
+    } finally {
+      await prisma.requestAccess.deleteMany({ where: { requestId: request.id } });
+      await prisma.orderRequest.delete({ where: { id: request.id } }).catch(() => {});
+    }
+  });
+
+  test("a request past the retention window is not reachable at all", async () => {
+    const request = await prisma.orderRequest.create({
+      data: {
+        no: `E2E-OLD-${Date.now()}`,
+        createdAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000),
+        name: "Старий Запис",
+        phone: "+380 67 000 00 02",
+        ship: "PICKUP",
+      },
+    });
+    try {
+      const list = await get("/admin/requests");
+      assert.ok(!list.includes("Старий Запис"), "an expired request is still listed");
+      // Hiding it from a list while its own URL still served the data would
+      // not be retention.
+      const detail = await fetch(`${BASE}/admin/requests/${request.id}`, { headers: { cookie }, redirect: "manual" });
+      assert.equal(detail.status, 404, "an expired request was still served");
+    } finally {
+      await prisma.orderRequest.delete({ where: { id: request.id } }).catch(() => {});
+    }
+  });
+
+  test("erasing from the panel clears the fields and keeps the record", async () => {
+    const request = await prisma.orderRequest.create({
+      data: { no: `E2E-ERASE-${Date.now()}`, name: "Видалити Мене", phone: "+380 67 000 00 03", email: "erase@example.com", ship: "PICKUP" },
+    });
+    try {
+      const html = await get(`/admin/requests/${request.id}`);
+      const action = actionIdFor(html, "Видалити персональні дані");
+      const res = await post(`/admin/requests/${request.id}`, { [action]: "", id: request.id });
+      assert.equal(res.status, 303);
+      const after = await prisma.orderRequest.findUniqueOrThrow({ where: { id: request.id } });
+      assert.equal(after.name, null);
+      assert.equal(after.phone, null);
+      assert.equal(after.email, null);
+      assert.ok(after.anonymizedAt, "the erasure was not recorded");
+      assert.equal(after.no, request.no);
+      const journal = await prisma.requestAccess.findMany({ where: { requestId: request.id } });
+      assert.ok(journal.some((e) => e.action === "ERASE"), "the erasure itself was not journalled");
+    } finally {
+      await prisma.requestAccess.deleteMany({ where: { requestId: request.id } });
+      await prisma.orderRequest.delete({ where: { id: request.id } }).catch(() => {});
+    }
+  });
+
+  test("the dashboard count agrees with the list it links to", async () => {
+    // Without the retention filter the dashboard could say "5" and link to a
+    // list showing 4, with no way to reach the fifth.
+    const expired = await prisma.orderRequest.create({
+      data: {
+        no: `E2E-STALE-${Date.now()}`,
+        createdAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000),
+        name: "Поза строком",
+        phone: "+380 67 000 00 09",
+        ship: "PICKUP",
+        status: "NEW",
+      },
+    });
+    try {
+      const dashboard = await get("/admin");
+      const shown = Number(dashboard.match(/Нових заявок[\s\S]{0,400}?>(\d+)</)?.[1] ?? "-1");
+      const actual = await prisma.orderRequest.count({
+        where: { status: "NEW", createdAt: { gte: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000) } },
+      });
+      assert.equal(shown, actual, "the dashboard counts requests the list will not show");
+    } finally {
+      await prisma.orderRequest.delete({ where: { id: expired.id } }).catch(() => {});
+    }
+  });
+
+  test("an expired request cannot have its status changed by posting directly", async () => {
+    // A Server Action is a public endpoint: hiding a form is not refusing it.
+    const fresh = await prisma.orderRequest.create({
+      data: { no: `E2E-ACT-${Date.now()}`, name: "Свіжа", phone: "+380 67 000 00 10", ship: "PICKUP", status: "NEW" },
+    });
+    const expired = await prisma.orderRequest.create({
+      data: {
+        no: `E2E-ACT-OLD-${Date.now()}`,
+        createdAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000),
+        name: "Стара",
+        phone: "+380 67 000 00 11",
+        ship: "PICKUP",
+        status: "NEW",
+      },
+    });
+    try {
+      const html = await get(`/admin/requests/${fresh.id}`);
+      const action = actionIdFor(html, 'name="status"');
+      const res = await post(`/admin/requests/${expired.id}`, { [action]: "", id: expired.id, status: "CLOSED" });
+      assert.equal(res.status, 303);
+      assert.match(res.headers.get("location") ?? "", /error=not_found/, "an expired request accepted a status change");
+      const after = await prisma.orderRequest.findUniqueOrThrow({ where: { id: expired.id } });
+      assert.equal(after.status, "NEW", "the status of an expired request was changed");
+      assert.equal(
+        await prisma.requestAccess.count({ where: { requestId: expired.id } }),
+        0,
+        "an out-of-reach request was journalled as accessed"
+      );
+    } finally {
+      await prisma.requestAccess.deleteMany({ where: { requestId: { in: [fresh.id, expired.id] } } });
+      await prisma.orderRequest.deleteMany({ where: { id: { in: [fresh.id, expired.id] } } });
+    }
+  });
+});

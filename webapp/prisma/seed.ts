@@ -20,9 +20,12 @@ const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
 function hashPassword(password: string): string {
+  // Same format and cost as src/lib/admin-auth.ts (kept in step by hand: the
+  // seed runs in the migrator with its own module resolution).
+  const N = 2 ** 16;
   const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${hash}`;
+  const hash = scryptSync(password, salt, 64, { N, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }).toString("hex");
+  return `scrypt:${N}:${salt}:${hash}`;
 }
 
 /// Placeholder EUR→UAH rate. The real one is set in the admin panel and

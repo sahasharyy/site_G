@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
-import { ADMIN_COOKIE, SESSION_TTL_MS, verifyPassword } from "@/lib/admin-auth";
+import { ADMIN_COOKIE, SESSION_TTL_MS, hashPassword, needsRehash, verifyPassword } from "@/lib/admin-auth";
 import { createSession } from "@/lib/admin-session";
 import { clientIp, loginLimiter } from "@/lib/rate-limit";
 
@@ -66,6 +66,12 @@ export async function POST(request: Request) {
   // before getting it right does not carry those failures around.
   loginLimiter.reset(ip);
 
+  // A hash made at the old, cheaper cost is replaced now that the password is
+  // known — the only moment it can be, since it is never stored.
+  if (needsRehash(user.passwordHash)) {
+    await prisma.adminUser.update({ where: { id: user.id }, data: { passwordHash: hashPassword(password) } });
+  }
+
   const requestHeaders = await headers();
   const token = await createSession(prisma, user.id, {
     userAgent: requestHeaders.get("user-agent"),
@@ -87,6 +93,4 @@ export async function POST(request: Request) {
  * A real scrypt hash of a value nobody knows, used only to spend the same time
  * on a username that does not exist as on one that does.
  */
-const DUMMY_HASH =
-  "00000000000000000000000000000000:" +
-  "0".repeat(128);
+const DUMMY_HASH = `scrypt:65536:${"0".repeat(32)}:${"0".repeat(128)}`;

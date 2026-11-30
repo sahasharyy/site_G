@@ -371,3 +371,29 @@ describe("admin passwords are at least 12 characters (QA)", () => {
     await prisma.adminUser.delete({ where: { id: (JSON.parse(text) as { user: { id: number } }).user.id } });
   });
 });
+
+describe("an old password hash is replaced at the next sign-in", () => {
+  test("a 2^14 hash becomes a 2^16 one, and the password still works", async () => {
+    const { scryptSync, randomBytes } = await import("node:crypto");
+    const salt = randomBytes(16).toString("hex");
+    const name = `e2e-rehash-${Date.now()}`;
+    const user = await prisma.adminUser.create({
+      data: { username: name, passwordHash: `${salt}:${scryptSync("rehash-password-12", salt, 64).toString("hex")}`, role: "EDITOR" },
+    });
+    try {
+      const signIn = () =>
+        fetch(`${BASE}/api/admin/login`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": randomIp("10.47.0") },
+          body: JSON.stringify({ username: name, password: "rehash-password-12" }),
+        });
+      assert.equal((await signIn()).status, 200);
+      const after = await prisma.adminUser.findUniqueOrThrow({ where: { id: user.id } });
+      assert.match(after.passwordHash, /^scrypt:65536:/);
+      assert.equal((await signIn()).status, 200, "the replaced hash does not accept the same password");
+    } finally {
+      await prisma.adminSession.deleteMany({ where: { userId: user.id } });
+      await prisma.adminUser.delete({ where: { id: user.id } });
+    }
+  });
+});

@@ -82,17 +82,49 @@ export function hashSessionToken(token: string): string {
  */
 export const MIN_PASSWORD_LENGTH = 12;
 
+/**
+ * scrypt cost (N). Raised from Node's default 2^14 to 2^16 — four times the
+ * work per guess against a stolen database, ~0.17 s and 64 MB per sign-in
+ * (the owner's decision after the security review). Stored hashes name their
+ * cost: `scrypt:<N>:<salt>:<hash>`. The old form `<salt>:<hash>` is 2^14 and
+ * is replaced at the next successful sign-in (see needsRehash).
+ */
+export const SCRYPT_N = 2 ** 16;
+const LEGACY_N = 2 ** 14;
+const scryptOptions = (N: number) => ({ N, r: 8, p: 1, maxmem: 256 * 1024 * 1024 });
+
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${hash}`;
+  const hash = scryptSync(password, salt, 64, scryptOptions(SCRYPT_N)).toString("hex");
+  return `scrypt:${SCRYPT_N}:${salt}:${hash}`;
 }
 
+function parseHash(stored: string): { N: number; salt: string; hash: Buffer } | null {
+  const parts = stored.split(":");
+  if (parts.length === 2 && parts[0] && parts[1]) return { N: LEGACY_N, salt: parts[0], hash: Buffer.from(parts[1], "hex") };
+  if (parts.length === 4 && parts[0] === "scrypt" && (Number(parts[1]) === SCRYPT_N || Number(parts[1]) === LEGACY_N)) {
+    return { N: Number(parts[1]), salt: parts[2], hash: Buffer.from(parts[3], "hex") };
+  }
+  return null;
+}
+
+/**
+ * Check a password. The same work is done whatever is stored — one scrypt at
+ * the old cost and one at the new — so a sign-in takes as long for an account
+ * hashed at either cost as for no account at all, and the time of an answer
+ * does not tell which usernames exist.
+ */
 export function verifyPassword(password: string, stored: string): boolean {
-  const [salt, hash] = stored.split(":");
-  if (!salt || !hash) return false;
-  const computed = scryptSync(password, salt, 64);
-  const storedBuf = Buffer.from(hash, "hex");
-  if (computed.length !== storedBuf.length) return false;
-  return timingSafeEqual(computed, storedBuf);
+  const parsed = parseHash(stored);
+  const real = parsed?.N ?? SCRYPT_N;
+  const other = real === SCRYPT_N ? LEGACY_N : SCRYPT_N;
+  const computed = scryptSync(password, parsed?.salt ?? "0".repeat(32), 64, scryptOptions(real));
+  scryptSync(password, "0".repeat(32), 64, scryptOptions(other)); // the equalising half
+  if (!parsed || computed.length !== parsed.hash.length) return false;
+  return timingSafeEqual(computed, parsed.hash);
+}
+
+/** A hash at a cost other than the current one: replace it at the next sign-in. */
+export function needsRehash(stored: string): boolean {
+  return parseHash(stored)?.N !== SCRYPT_N;
 }

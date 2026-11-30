@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 325 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 329 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 109 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 110 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -511,8 +511,11 @@ Decided by the owner afterwards, and done:
 - **no default database password**: `docker-compose.yml` refuses to start
   without `POSTGRES_PASSWORD`.
 
-Still open: password hashing uses scrypt at Node's default cost (N=16384);
-OWASP now suggests more — raising it means rehashing at the next sign-in.
+- **admin passwords are hashed at scrypt N=2^16** (was Node's default 2^14):
+  four times the work per guess against a stolen database, ~0.17 s and
+  64 MB per sign-in. Old hashes still verify and are replaced at the next
+  successful sign-in. Every check does the same work — one hash at each
+  cost — so the time of an answer does not tell which usernames exist.
 
 ## Docker
 

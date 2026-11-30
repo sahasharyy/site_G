@@ -7,8 +7,9 @@
  */
 
 import Link from "next/link";
+import { BlueprintCorners } from "@/components/blueprint-corners";
 import type { Availability, ProductPageData } from "@/lib/product-page";
-import { dictionary, localePath, INTL_LOCALE, type Locale } from "@/lib/locale";
+import { unitLabel, dictionary, localePath, INTL_LOCALE, type Locale } from "@/lib/locale";
 import { addToCartAction } from "@/lib/cart/actions";
 
 /**
@@ -56,16 +57,6 @@ const label = {
   color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
 };
 
-function Corners() {
-  return (
-    <>
-      <i className="corner" />
-      <i className="corner" />
-      <i className="corner" />
-      <i className="corner" />
-    </>
-  );
-}
 
 export function AvailabilityBadge({
   availability,
@@ -103,7 +94,7 @@ export function LifecycleNotice({ product, locale }: { product: ProductPageData;
 
   return (
     <div className="blueprint" style={{ padding: "14px 16px", marginBottom: 20, fontSize: 14 }}>
-      <Corners />
+      <BlueprintCorners />
       {product.lifecycle === "REPLACED" && product.successor ? (
         <>
           {t.discontinued} {t.replacedBy} —{" "}
@@ -143,7 +134,7 @@ function AttrTable({ rows, locale }: { rows: { key: string; value: string; unit:
             </th>
             <td style={{ padding: "9px 0" }}>
               {a.value.replace(/_/g, " ")}
-              {a.unit ? ` ${a.unit}` : ""}
+              {a.unit ? ` ${unitLabel(a.unit, locale)}` : ""}
             </td>
           </tr>
         ))}
@@ -240,7 +231,7 @@ export function ProductView({ product, locale }: { product: ProductPageData; loc
               className="blueprint"
               style={{ aspectRatio: "4 / 3", display: "grid", placeItems: "center", color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}
             >
-              <Corners />
+              <BlueprintCorners />
               {t.photoPending}
             </div>
           )}
@@ -258,13 +249,13 @@ export function ProductView({ product, locale }: { product: ProductPageData; loc
           <AvailabilityBadge availability={p.availability} locale={locale} />
 
           <div className="blueprint" style={{ padding: "16px 18px" }}>
-            <Corners />
+            <BlueprintCorners />
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
               <span style={{ font: "600 28px/1 var(--font-heading)" }}>
                 {money(Number(p.price.uah), locale)} ₴
               </span>
               <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
-                / {UNIT_LABELS[p.unit] ?? p.unit}
+                / {unitLabel(UNIT_LABELS[p.unit] ?? p.unit, locale)}
               </span>
             </div>
             <div style={{ fontSize: 12, marginTop: 6, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>

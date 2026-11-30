@@ -1,3 +1,4 @@
+import { BlueprintCorners } from "@/components/blueprint-corners";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
@@ -60,10 +61,7 @@ export default async function AdminDashboard() {
             className="blueprint"
             style={{ padding: "16px 18px", textDecoration: "none", color: "inherit", display: "block" }}
           >
-            <i className="corner" />
-            <i className="corner" />
-            <i className="corner" />
-            <i className="corner" />
+            <BlueprintCorners />
             <div
               style={{
                 font: "600 11px/1 var(--font-heading)",

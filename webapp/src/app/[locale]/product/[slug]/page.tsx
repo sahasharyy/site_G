@@ -5,7 +5,7 @@ import { productBySlug, type ProductPageData } from "@/lib/product-page";
 import { ProductView } from "@/components/product-view";
 import { Breadcrumb } from "@/components/catalog-view";
 import { siteUrl, SITE_NAME } from "@/lib/site";
-import { isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
+import { fillTemplate, dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,8 @@ export async function generateMetadata(props: {
 
   const url = `${siteUrl()}${localePath(locale, `product/${p.slug}`)}`;
   const description =
-    p.description ?? `${p.nameUk} — артикул ${p.article}. Сантехнічні системи Geberit.`;
+    // The fallback is in the page's language; it used to say «артикул» on English pages.
+    p.description ?? fillTemplate(dictionary(locale).metaProduct, { name: p.nameUk, article: p.article });
 
   return {
     title: `${p.nameUk} — ${p.article}`,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-guard";
-import { hashPassword, type AdminRole } from "@/lib/admin-auth";
+import { hashPassword, type AdminRole, MIN_PASSWORD_LENGTH } from "@/lib/admin-auth";
 import { revokeAllSessions } from "@/lib/admin-session";
 
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -26,7 +26,8 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
 
   if (body.password != null) {
     const password = String(body.password);
-    if (password.length < 6) return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
+    if (password.length < MIN_PASSWORD_LENGTH)
+      return NextResponse.json({ error: `Пароль має містити щонайменше ${MIN_PASSWORD_LENGTH} символів` }, { status: 400 });
     data.passwordHash = hashPassword(password);
   }
 
@@ -35,7 +36,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
     // Don't allow demoting the last remaining owner.
     if (target.role === "OWNER" && role !== "OWNER") {
       const owners = await prisma.adminUser.count({ where: { role: "OWNER" } });
-      if (owners <= 1) return NextResponse.json({ error: "There must be at least one owner" }, { status: 400 });
+      if (owners <= 1) return NextResponse.json({ error: "Має лишитися хоча б один власник" }, { status: 400 });
     }
     data.role = role;
   }
@@ -60,14 +61,14 @@ export async function DELETE(_request: Request, ctx: { params: Promise<{ id: str
   const userId = Number(id);
   if (!Number.isInteger(userId)) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  if (userId === session.uid) return NextResponse.json({ error: "You cannot delete your own account" }, { status: 400 });
+  if (userId === session.uid) return NextResponse.json({ error: "Не можна видалити власний обліковий запис" }, { status: 400 });
 
   const target = await prisma.adminUser.findUnique({ where: { id: userId } });
   if (!target) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   if (target.role === "OWNER") {
     const owners = await prisma.adminUser.count({ where: { role: "OWNER" } });
-    if (owners <= 1) return NextResponse.json({ error: "There must be at least one owner" }, { status: 400 });
+    if (owners <= 1) return NextResponse.json({ error: "Має лишитися хоча б один власник" }, { status: 400 });
   }
 
   // Sessions cascade with the user, so a deleted account's sessions cease to

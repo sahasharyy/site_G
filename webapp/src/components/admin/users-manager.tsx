@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { BlueprintCorners } from "@/components/blueprint-corners";
 
+/** Mirrors MIN_PASSWORD_LENGTH in lib/admin-auth (that module is server-only); the API enforces it. */
+const MIN_PASSWORD = 12;
+
 interface AdminUserRow {
   id: number;
   username: string;
@@ -39,7 +42,7 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Could not create the user.");
+        setError(data.error ?? "Не вдалося створити користувача.");
         return;
       }
       setUsers((prev) => [...prev, data.user].sort((a, b) => a.id - b.id));
@@ -59,16 +62,16 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
     });
     const data = await res.json();
     if (res.ok) setUsers((prev) => prev.map((x) => (x.id === u.id ? data.user : x)));
-    else setError(data.error ?? "Could not update the user.");
+    else setError(data.error ?? "Не вдалося змінити користувача.");
   };
 
   const changeRole = (u: AdminUserRow) => patch(u, { role: u.role === "OWNER" ? "EDITOR" : "OWNER" });
 
   const resetPassword = async (u: AdminUserRow) => {
-    const pw = prompt(`New password for "${u.username}" (min 6 chars):`);
+    const pw = prompt(`Новий пароль для "${u.username}" (щонайменше ${MIN_PASSWORD} символів):`);
     if (pw == null) return;
-    if (pw.length < 6) {
-      setError("Password must be at least 6 characters");
+    if (pw.length < MIN_PASSWORD) {
+      setError(`Пароль має містити щонайменше ${MIN_PASSWORD} символів`);
       return;
     }
     await patch(u, { password: pw });
@@ -76,11 +79,11 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
   };
 
   const remove = async (u: AdminUserRow) => {
-    if (!confirm(`Delete admin "${u.username}"?`)) return;
+    if (!confirm(`Видалити адміністратора "${u.username}"?`)) return;
     const res = await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
     const data = await res.json();
     if (res.ok) setUsers((prev) => prev.filter((x) => x.id !== u.id));
-    else setError(data.error ?? "Could not delete the user.");
+    else setError(data.error ?? "Не вдалося видалити користувача.");
   };
 
   return (
@@ -88,37 +91,37 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
       <form onSubmit={create} className="blueprint" style={{ background: "transparent", padding: 20, display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
         <BlueprintCorners />
         <label className="field" style={{ margin: 0, flex: 1, minWidth: 150 }}>
-          <label>Username</label>
+          <span>Ім&apos;я користувача</span>
           <input className="input" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} placeholder="editor1" required />
         </label>
         <label className="field" style={{ margin: 0, width: 170 }}>
-          <label>Password (min 6)</label>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <span>Пароль (від {MIN_PASSWORD} символів)</span>
+          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={MIN_PASSWORD} autoComplete="new-password" required />
         </label>
         <label className="field" style={{ margin: 0, width: 130 }}>
-          <label>Role</label>
+          <span>Роль</span>
           <select className="input" value={role} onChange={(e) => setRole(e.target.value as "OWNER" | "EDITOR")}>
-            <option value="EDITOR">Editor</option>
-            <option value="OWNER">Owner</option>
+            <option value="EDITOR">Редактор</option>
+            <option value="OWNER">Власник</option>
           </select>
         </label>
-        <button type="submit" className="btn btn-primary" disabled={busy} style={{ height: 40 }}>Add admin</button>
+        <button type="submit" className="btn btn-primary" disabled={busy} style={{ height: 40 }}>Додати</button>
       </form>
 
-      {error && <div style={{ padding: "10px 14px", border: "1px solid #c0392b", color: "#c0392b", fontSize: 14 }}>{error}</div>}
+      {error && <div style={{ padding: "10px 14px", border: "1px solid #b3261e", color: "#b3261e", fontSize: 14 }} role="alert">{error}</div>}
 
       <div className="blueprint" style={{ background: "transparent", overflowX: "auto" }}>
         <BlueprintCorners />
         {loading ? (
-          <p style={{ padding: 20, margin: 0, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>Loading…</p>
+          <p style={{ padding: 20, margin: 0, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>Завантаження…</p>
         ) : (
           <table className="table" style={{ margin: 0, minWidth: 560 }}>
             <thead>
               <tr>
-                <th>Username</th>
-                <th>Role</th>
-                <th>Created</th>
-                <th></th>
+                <th>Користувач</th>
+                <th>Роль</th>
+                <th>Створено</th>
+                <th><span className="visually-hidden">Дії</span></th>
               </tr>
             </thead>
             <tbody>
@@ -126,15 +129,15 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
                 <tr key={u.id}>
                   <td style={{ fontFamily: "var(--font-heading)", fontWeight: 600 }}>
                     {u.username}
-                    {u.id === currentUserId && <span style={{ marginLeft: 8, fontSize: 11, color: "var(--color-accent)" }}>(you)</span>}
+                    {u.id === currentUserId && <span style={{ marginLeft: 8, fontSize: 11, color: "var(--color-accent)" }}>(ви)</span>}
                   </td>
-                  <td>{u.role === "OWNER" ? "Owner" : "Editor"}</td>
-                  <td style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>{new Date(u.createdAt).toLocaleDateString("en-GB")}</td>
+                  <td>{u.role === "OWNER" ? "Власник" : "Редактор"}</td>
+                  <td style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>{new Date(u.createdAt).toLocaleDateString("uk-UA")}</td>
                   <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                    <button type="button" className="btn btn-ghost" onClick={() => changeRole(u)}>Make {u.role === "OWNER" ? "editor" : "owner"}</button>
-                    <button type="button" className="btn btn-ghost" onClick={() => resetPassword(u)}>Reset password</button>
+                    <button type="button" className="btn btn-ghost" onClick={() => changeRole(u)}>{u.role === "OWNER" ? "Зробити редактором" : "Зробити власником"}</button>
+                    <button type="button" className="btn btn-ghost" onClick={() => resetPassword(u)}>Змінити пароль</button>
                     {u.id !== currentUserId && (
-                      <button type="button" className="btn btn-ghost" style={{ color: "#c0392b" }} onClick={() => remove(u)}>Delete</button>
+                      <button type="button" className="btn btn-ghost" style={{ color: "#b3261e" }} onClick={() => remove(u)}>Видалити</button>
                     )}
                   </td>
                 </tr>

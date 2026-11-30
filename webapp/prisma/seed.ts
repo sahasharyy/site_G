@@ -56,7 +56,12 @@ async function main() {
   if ((await prisma.adminUser.count()) === 0) {
     const username = process.env.ADMIN_USERNAME;
     const password = process.env.ADMIN_PASSWORD;
-    if (username && password) {
+    // Same floor as the panel (src/lib/admin-auth.ts, MIN_PASSWORD_LENGTH);
+    // written here rather than imported, because the seed runs in the
+    // migrator image with its own module resolution.
+    if (username && password && password.length < 12) {
+      console.warn(`! ADMIN_PASSWORD is ${password.length} characters; at least 12 are required — no account created.`);
+    } else if (username && password) {
       await prisma.adminUser.create({
         data: { username, passwordHash: hashPassword(password), role: "OWNER" },
       });

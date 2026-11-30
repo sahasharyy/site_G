@@ -5,7 +5,7 @@ import { readCart } from "@/lib/cart/cookie";
 import { resolveCart } from "@/lib/cart/lines";
 import { readFlash } from "@/lib/cart/flash";
 import { RequestForm, IndicativeNotice } from "@/components/cart-view";
-import { dictionary, isLocale, localePath, type Locale } from "@/lib/locale";
+import { countPositions, dictionary, isLocale, localePath, type Locale } from "@/lib/locale";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +55,7 @@ export default async function RequestPage(props: { params: Promise<{ locale: str
         <>
           <div className="blueprint" style={{ padding: "14px 16px", marginBottom: 24, fontSize: 14 }}>
             <strong>
-              {cart.totalQty} {t.positions}
+              {countPositions(cart.lines.length, l)}
             </strong>{" "}
             — {t.cartTotal}:{" "}
             <strong>

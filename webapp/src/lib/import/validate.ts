@@ -111,8 +111,8 @@ function validateStructure(
       code: sameSet ? "columns_out_of_order" : "column_set_mismatch",
       fatal: true,
       message: sameSet
-        ? `Columns are in the wrong order. Expected: ${expected.join(";")}. Got: ${header.join(";")}`
-        : `Column set does not match the contract. Expected: ${expected.join(";")}. Got: ${header.join(";")}`,
+        ? `Колонки в неправильному порядку. Очікується: ${expected.join(";")}. Отримано: ${header.join(";")}`
+        : `Набір колонок не відповідає контракту. Очікується: ${expected.join(";")}. Отримано: ${header.join(";")}`,
     });
   }
 
@@ -121,14 +121,14 @@ function validateStructure(
       level: 1,
       code: "eof_missing",
       fatal: true,
-      message: 'File does not end with the control row "#EOF";<row count>',
+      message: 'Файл не закінчується контрольним рядком "#EOF";<кількість рядків>',
     });
   } else if (!Number.isNaN(declaredCount) && declaredCount !== rowCount) {
     issues.push({
       level: 1,
       code: "eof_count_mismatch",
       fatal: true,
-      message: `#EOF declares ${declaredCount} data row(s), file contains ${rowCount}`,
+      message: `#EOF оголошує рядків даних: ${declaredCount}, у файлі їх: ${rowCount}`,
     });
   }
 
@@ -153,48 +153,48 @@ function validateProductsRow(r: RowContext): boolean {
     ok = false;
   };
 
-  if (isBlank(cells.name_uk)) fail("name_missing", "name_uk is required", "name_uk");
+  if (isBlank(cells.name_uk)) fail("name_missing", "name_uk обов'язкове", "name_uk");
   else if (cells.name_uk.trim().length < 3 || cells.name_uk.trim().length > 255)
-    fail("name_length", "name_uk must be 3–255 characters", "name_uk");
+    fail("name_length", "name_uk має бути від 3 до 255 символів", "name_uk");
 
   const price = cells.price_eur?.trim() ?? "";
-  if (!DECIMAL.test(price)) fail("price_not_a_number", `price_eur "${price}" is not a number`, "price_eur");
-  else if (Number(price) <= 0) fail("price_not_positive", `price_eur must be > 0, got ${price}`, "price_eur");
+  if (!DECIMAL.test(price)) fail("price_not_a_number", `price_eur "${price}" — не число`, "price_eur");
+  else if (Number(price) <= 0) fail("price_not_positive", `price_eur має бути > 0, отримано ${price}`, "price_eur");
   else if (decimalPlaces(price) > 2)
-    fail("price_precision", `price_eur must carry at most two decimals, got ${price}`, "price_eur");
+    fail("price_precision", `price_eur має мати не більше двох знаків після коми, отримано ${price}`, "price_eur");
 
   for (const col of ["stock_kyiv", "stock_transit"] as const) {
     const v = cells[col]?.trim() ?? "";
     if (v === "") continue; // empty means 0 (contract §4)
-    if (!INTEGER.test(v)) fail("stock_not_an_integer", `${col} "${v}" is not an integer`, col);
-    else if (Number(v) < 0) fail("stock_negative", `${col} must be ≥ 0, got ${v}`, col);
+    if (!INTEGER.test(v)) fail("stock_not_an_integer", `${col} "${v}" — не ціле число`, col);
+    else if (Number(v) < 0) fail("stock_negative", `${col} має бути ≥ 0, отримано ${v}`, col);
   }
 
   const eta = cells.eta?.trim() ?? "";
-  if (eta !== "" && !isValidDate(eta)) fail("date_invalid", `eta "${eta}" is not a YYYY-MM-DD date`, "eta");
+  if (eta !== "" && !isValidDate(eta)) fail("date_invalid", `eta "${eta}" — не дата у форматі РРРР-ММ-ДД`, "eta");
 
   const updatedAt = cells.updated_at?.trim() ?? "";
-  if (updatedAt === "") fail("updated_at_missing", "updated_at is required", "updated_at");
+  if (updatedAt === "") fail("updated_at_missing", "updated_at обов'язкове", "updated_at");
   else if (!isValidDate(updatedAt))
-    fail("date_invalid", `updated_at "${updatedAt}" is not a YYYY-MM-DD date`, "updated_at");
+    fail("date_invalid", `updated_at "${updatedAt}" — не дата у форматі РРРР-ММ-ДД`, "updated_at");
 
   const lifecycle = cells.lifecycle?.trim() ?? "";
   if (!(LIFECYCLE_VALUES as readonly string[]).includes(lifecycle))
-    fail("lifecycle_unknown", `lifecycle "${lifecycle}" is outside ${LIFECYCLE_VALUES.join(" | ")}`, "lifecycle");
+    fail("lifecycle_unknown", `lifecycle "${lifecycle}" не входить до ${LIFECYCLE_VALUES.join(" | ")}`, "lifecycle");
 
   const replacedBy = cells.replaced_by?.trim() ?? "";
   if (lifecycle === "replaced" && replacedBy === "")
-    fail("replaced_without_successor", "lifecycle = replaced requires replaced_by", "replaced_by");
+    fail("replaced_without_successor", "lifecycle = replaced вимагає replaced_by", "replaced_by");
   if (replacedBy !== "" && !r.known.has(replacedBy))
     fail(
       "replaced_by_unknown",
-      `replaced_by "${replacedBy}" does not exist in products`,
+      `replaced_by "${replacedBy}" немає серед products`,
       "replaced_by"
     );
 
   const unit = cells.unit?.trim() ?? "";
   if (!(UNIT_VALUES as readonly string[]).includes(unit))
-    fail("unit_unknown", `unit "${unit}" is outside ${UNIT_VALUES.join(" | ")}`, "unit");
+    fail("unit_unknown", `unit "${unit}" не входить до ${UNIT_VALUES.join(" | ")}`, "unit");
 
   return ok;
 }
@@ -208,22 +208,22 @@ function validateCategoriesRow(r: RowContext): boolean {
   };
 
   const path = cells.category_path?.trim() ?? "";
-  if (path === "") fail("category_path_missing", "category_path is required", "category_path");
+  if (path === "") fail("category_path_missing", "category_path обов'язкове", "category_path");
   else {
     const segments = path.split("/");
     if (segments.length > MAX_CATEGORY_DEPTH)
       fail(
         "category_too_deep",
-        `category_path has ${segments.length} levels, the maximum is ${MAX_CATEGORY_DEPTH}`,
+        `category_path має рівнів: ${segments.length}, максимум ${MAX_CATEGORY_DEPTH}`,
         "category_path"
       );
     if (segments.some((s) => s.trim() === ""))
-      fail("category_path_empty_segment", `category_path "${path}" has an empty level`, "category_path");
+      fail("category_path_empty_segment", `category_path "${path}" містить порожній рівень`, "category_path");
   }
 
   const spare = cells.is_spare_part?.trim() ?? "";
   if (spare !== "0" && spare !== "1")
-    fail("is_spare_part_invalid", `is_spare_part must be 0 or 1, got "${spare}"`, "is_spare_part");
+    fail("is_spare_part_invalid", `is_spare_part має бути 0 або 1, отримано "${spare}"`, "is_spare_part");
 
   return ok;
 }
@@ -241,11 +241,11 @@ function validateAttributesRow(r: RowContext): boolean {
   const unit = cells.unit?.trim() ?? "";
 
   if (!ATTRIBUTE_KEYS.includes(key)) {
-    fail("attr_key_unknown", `attr_key "${key}" is not in the key dictionary`, "attr_key");
+    fail("attr_key_unknown", `attr_key "${key}" немає у словнику ключів`, "attr_key");
     return ok;
   }
   if (value === "") {
-    fail("attr_value_missing", "attr_value is required", "attr_value");
+    fail("attr_value_missing", "attr_value обов'язкове", "attr_value");
     return ok;
   }
 
@@ -253,24 +253,24 @@ function validateAttributesRow(r: RowContext): boolean {
     if (!CONTROLLED_VALUES[key].includes(value))
       fail(
         "attr_value_outside_dictionary",
-        `attr_value "${value}" is outside the controlled dictionary for ${key}`,
+        `attr_value "${value}" не входить до контрольованого словника для ${key}`,
         "attr_value"
       );
-    if (unit !== "") fail("attr_unit_unexpected", `${key} takes no unit, got "${unit}"`, "unit");
+    if (unit !== "") fail("attr_unit_unexpected", `${key} не має одиниці виміру, отримано "${unit}"`, "unit");
   } else if (key in NUMERIC_ATTRIBUTES) {
     if (!DECIMAL.test(value))
-      fail("attr_value_not_a_number", `${key} must be a bare number, got "${value}"`, "attr_value");
+      fail("attr_value_not_a_number", `${key} має бути числом без одиниць, отримано "${value}"`, "attr_value");
     const expectedUnit = NUMERIC_ATTRIBUTES[key];
     if (unit !== expectedUnit)
       fail(
         "attr_unit_not_normalised",
-        `${key} must be expressed in "${expectedUnit}", got "${unit}"`,
+        `${key} має бути в "${expectedUnit}", отримано "${unit}"`,
         "unit"
       );
   } else if (key === COMPATIBILITY_KEY) {
     if (!r.known.has(value))
-      fail("compatible_with_unknown", `compatible_with "${value}" does not exist in products`, "attr_value");
-    if (unit !== "") fail("attr_unit_unexpected", `${key} takes no unit, got "${unit}"`, "unit");
+      fail("compatible_with_unknown", `compatible_with "${value}" немає серед products`, "attr_value");
+    if (unit !== "") fail("attr_unit_unexpected", `${key} не має одиниці виміру, отримано "${unit}"`, "unit");
   }
 
   return ok;
@@ -285,21 +285,21 @@ function validateMediaRow(r: RowContext): boolean {
   };
 
   const url = cells.url?.trim() ?? "";
-  if (url === "") fail("url_missing", "url is required", "url");
+  if (url === "") fail("url_missing", "url обов'язкове", "url");
   else {
     // Cyrillic and spaces in a file path break mirroring and CDN URLs
     // (contract §7), so the path must stay inside plain ASCII.
     if (/[^\x20-\x7E]/.test(url) || /\s/.test(url))
-      fail("url_not_ascii", `url "${url}" must contain only ASCII and no spaces`, "url");
+      fail("url_not_ascii", `url "${url}" має містити лише ASCII і без пробілів`, "url");
   }
 
   const sort = cells.sort_order?.trim() ?? "";
-  if (!INTEGER.test(sort)) fail("sort_order_not_an_integer", `sort_order "${sort}" is not an integer`, "sort_order");
-  else if (Number(sort) < 1) fail("sort_order_out_of_range", "sort_order starts at 1", "sort_order");
+  if (!INTEGER.test(sort)) fail("sort_order_not_an_integer", `sort_order "${sort}" — не ціле число`, "sort_order");
+  else if (Number(sort) < 1) fail("sort_order_out_of_range", "sort_order починається з 1", "sort_order");
 
   const type = cells.type?.trim() ?? "";
   if (!(MEDIA_TYPE_VALUES as readonly string[]).includes(type))
-    fail("media_type_unknown", `type "${type}" is outside ${MEDIA_TYPE_VALUES.join(" | ")}`, "type");
+    fail("media_type_unknown", `type "${type}" не входить до ${MEDIA_TYPE_VALUES.join(" | ")}`, "type");
 
   return ok;
 }
@@ -316,15 +316,15 @@ function validateTranslationsRow(r: RowContext): boolean {
   if (!(TRANSLATION_LOCALES as readonly string[]).includes(locale))
     fail(
       "locale_unknown",
-      `locale "${locale}" is outside ${TRANSLATION_LOCALES.join(" | ")} — uk is carried by products.name_uk`,
+      `locale "${locale}" не входить до ${TRANSLATION_LOCALES.join(" | ")} — українська назва йде в products.name_uk`,
       "locale"
     );
 
   const field = cells.field?.trim() ?? "";
   if (!(TRANSLATION_FIELDS as readonly string[]).includes(field))
-    fail("field_unknown", `field "${field}" is outside ${TRANSLATION_FIELDS.join(" | ")}`, "field");
+    fail("field_unknown", `field "${field}" не входить до ${TRANSLATION_FIELDS.join(" | ")}`, "field");
 
-  if (isBlank(cells.value)) fail("value_missing", "value is required", "value");
+  if (isBlank(cells.value)) fail("value_missing", "value обов'язкове", "value");
 
   return ok;
 }
@@ -338,23 +338,23 @@ function validatePriceOverridesRow(r: RowContext): boolean {
   };
 
   const price = cells.price_eur?.trim() ?? "";
-  if (!DECIMAL.test(price)) fail("price_not_a_number", `price_eur "${price}" is not a number`, "price_eur");
-  else if (Number(price) <= 0) fail("price_not_positive", `price_eur must be > 0, got ${price}`, "price_eur");
+  if (!DECIMAL.test(price)) fail("price_not_a_number", `price_eur "${price}" — не число`, "price_eur");
+  else if (Number(price) <= 0) fail("price_not_positive", `price_eur має бути > 0, отримано ${price}`, "price_eur");
   else if (decimalPlaces(price) > 2)
-    fail("price_precision", `price_eur must carry at most two decimals, got ${price}`, "price_eur");
+    fail("price_precision", `price_eur має мати не більше двох знаків після коми, отримано ${price}`, "price_eur");
 
   const validUntil = cells.valid_until?.trim() ?? "";
   if (validUntil !== "") {
     if (!isValidDate(validUntil))
-      fail("date_invalid", `valid_until "${validUntil}" is not a YYYY-MM-DD date`, "valid_until");
+      fail("date_invalid", `valid_until "${validUntil}" — не дата у форматі РРРР-ММ-ДД`, "valid_until");
     else if (validUntil < dateOnly(ctx.today ?? new Date()))
-      fail("valid_until_in_the_past", `valid_until ${validUntil} has already passed`, "valid_until");
+      fail("valid_until_in_the_past", `valid_until ${validUntil} уже минула`, "valid_until");
   }
 
   const rate = cells.rate_override?.trim() ?? "";
   if (rate !== "") {
-    if (!DECIMAL.test(rate)) fail("rate_not_a_number", `rate_override "${rate}" is not a number`, "rate_override");
-    else if (Number(rate) <= 0) fail("rate_not_positive", "rate_override must be > 0", "rate_override");
+    if (!DECIMAL.test(rate)) fail("rate_not_a_number", `rate_override "${rate}" — не число`, "rate_override");
+    else if (Number(rate) <= 0) fail("rate_not_positive", "rate_override має бути > 0", "rate_override");
   }
 
   return ok;
@@ -537,13 +537,13 @@ export function validateImport(
       push({
         code: "column_count_mismatch",
         article,
-        message: `Row has ${rawRows[i].length} field(s), expected ${columns.length} — a shifted column`,
+        message: `У рядку полів: ${rawRows[i].length}, очікується ${columns.length} — зсунута колонка`,
       });
       rowOk = false;
     }
 
     if (article === "") {
-      push({ code: "article_missing", message: "article is required", column: "article" });
+      push({ code: "article_missing", message: "article обов'язковий", column: "article" });
       rowOk = false;
     } else {
       const damage = articleDamage(article);
@@ -554,8 +554,8 @@ export function validateImport(
           column: "article",
           message:
             damage === "article_as_number"
-              ? `article "${article}" has been coerced to a number — format the column as text before exporting`
-              : `article "${article}" has been coerced to a date — format the column as text before exporting`,
+              ? `article "${article}" перетворено на число — перед експортом задайте колонці текстовий формат`
+              : `article "${article}" перетворено на дату — перед експортом задайте колонці текстовий формат`,
         });
         rowOk = false;
       }
@@ -571,8 +571,8 @@ export function validateImport(
           column: "article",
           message:
             identity.length === 1
-              ? `article "${article}" appears more than once`
-              : `${identity.join(" + ")} "${identity.map((c) => (cells[c] ?? "").trim()).join(" / ")}" appears more than once`,
+              ? `article "${article}" трапляється більше одного разу`
+              : `${identity.join(" + ")} "${identity.map((c) => (cells[c] ?? "").trim()).join(" / ")}" трапляється більше одного разу`,
         });
         rowOk = false;
       }
@@ -584,7 +584,7 @@ export function validateImport(
           code: "article_not_in_products",
           article,
           column: "article",
-          message: `article "${article}" does not exist in products`,
+          message: `article "${article}" немає серед products`,
         });
         rowOk = false;
       }
@@ -603,7 +603,7 @@ export function validateImport(
           column: "vat_included",
           article,
           fatal: true,
-          message: `vat_included is "${vat}", expected the constant 1 — the whole file is refused`,
+          message: `vat_included = "${vat}", очікується константа 1 — файл відхилено повністю`,
         });
         fileFatal = true;
         rowOk = false;
@@ -637,7 +637,7 @@ export function validateImport(
       level: 2,
       code: "too_many_rejected_rows",
       fatal: true,
-      message: `${(rejectedRatio * 100).toFixed(1)} % of rows were rejected, the limit is ${MAX_REJECTED_ROW_RATIO * 100} % — the import stops`,
+      message: `Відхилено ${(rejectedRatio * 100).toFixed(1)} % рядків, межа — ${MAX_REJECTED_ROW_RATIO * 100} % — імпорт зупинено`,
     });
     return {
       kind,
@@ -668,7 +668,7 @@ export function validateImport(
         issues.push({
           level: 3,
           code,
-          message: `Volume anomaly: ${code} — the import stops and waits for a human to confirm`,
+          message: `Аномалія обсягу: ${code} — імпорт зупинено до підтвердження людиною`,
         });
       }
       result.verdict = "needs_confirmation";
@@ -687,7 +687,7 @@ export function validateImport(
         row: line.row,
         article: line.article,
         code: "price_change_over_threshold",
-        message: `Price changes by ${(line.deltaRatio! * 100).toFixed(1)} % — over ${PRICE_OVERRIDE_THRESHOLDS.line * 100} %, needs a second confirmation`,
+        message: `Ціна змінюється на ${(line.deltaRatio! * 100).toFixed(1)} % — понад ${PRICE_OVERRIDE_THRESHOLDS.line * 100} %, потрібне друге підтвердження`,
       });
     }
 
@@ -700,7 +700,7 @@ export function validateImport(
         row: line.row,
         article: line.article,
         code: "price_change_unverifiable",
-        message: `No current price known for "${line.article}" — the ${PRICE_OVERRIDE_THRESHOLDS.line * 100} % guard could not be applied to this line`,
+        message: `Поточна ціна для "${line.article}" невідома — перевірку на ${PRICE_OVERRIDE_THRESHOLDS.line * 100} % до цього рядка застосувати не вдалося`,
       });
     }
 
@@ -709,7 +709,7 @@ export function validateImport(
         level: 3,
         code: "price_overrides_blocked",
         fatal: true,
-        message: `${(flaggedRatio * 100).toFixed(1)} % of lines exceed the ${PRICE_OVERRIDE_THRESHOLDS.line * 100} % threshold — the file is malformed and cannot be applied`,
+        message: `${(flaggedRatio * 100).toFixed(1)} % рядків перевищують поріг ${PRICE_OVERRIDE_THRESHOLDS.line * 100} % — файл пошкоджений і не може бути застосований`,
       });
       result.verdict = "rejected";
       result.rows = [];

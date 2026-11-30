@@ -74,6 +74,14 @@ export function hashSessionToken(token: string): string {
 }
 
 /** scrypt password hash, stored as `salt:hash` (both hex). */
+/**
+ * Admin passwords: at least this long (QA — it was 6). An admin account can
+ * change the price of everything and erase customers' personal data; the
+ * login limiter slows guessing per address, not per account, so the length
+ * is what holds against guessing from many addresses.
+ */
+export const MIN_PASSWORD_LENGTH = 12;
+
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const hash = scryptSync(password, salt, 64).toString("hex");

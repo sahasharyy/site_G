@@ -111,7 +111,7 @@ describe("Level 2 — rows are journalled, the run continues", () => {
     const issue = r.issues.find((i) => i.code === "article_as_number")!;
     assert.equal(issue.level, 2);
     assert.equal(issue.row, 4);
-    assert.match(issue.message, /format the column as text/);
+    assert.match(issue.message, /текстовий формат/);
   });
 
   test("a shifted column is caught by the field count, not silently absorbed", () => {

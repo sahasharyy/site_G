@@ -39,6 +39,7 @@ export async function generateMetadata(props: {
 
   return {
     title: t.catalogue,
+    description: t.metaCatalogue,
     robots: robotsMeta(verdict),
     alternates: {
       canonical: `${siteUrl()}${verdict.canonicalPath}`,

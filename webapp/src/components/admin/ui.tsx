@@ -1,3 +1,4 @@
+import { BlueprintCorners } from "@/components/blueprint-corners";
 /**
  * Shared admin furniture (D2).
  *
@@ -35,10 +36,7 @@ export function PageTitle({ children, hint }: { children: ReactNode; hint?: stri
 export function Panel({ children, style }: { children: ReactNode; style?: React.CSSProperties }) {
   return (
     <div className="blueprint" style={{ padding: "18px 20px", ...style }}>
-      <i className="corner" />
-      <i className="corner" />
-      <i className="corner" />
-      <i className="corner" />
+      <BlueprintCorners />
       {children}
     </div>
   );

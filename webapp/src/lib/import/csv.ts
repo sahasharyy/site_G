@@ -48,7 +48,7 @@ export function decodeUtf8(input: Buffer | Uint8Array | string): { ok: true; tex
   } catch {
     return {
       ok: false,
-      issue: { code: "encoding_not_utf8", message: "File is not valid UTF-8" },
+      issue: { code: "encoding_not_utf8", message: "Файл не в кодуванні UTF-8" },
     };
   }
 }
@@ -146,7 +146,7 @@ export function parseCsv(input: Buffer | Uint8Array | string): CsvParseResult {
   const { rows, lines } = splitRows(decoded.text);
 
   if (rows.length === 0) {
-    return { ok: false, issues: [{ code: "file_empty", message: "File contains no rows" }] };
+    return { ok: false, issues: [{ code: "file_empty", message: "Файл не містить жодного рядка" }] };
   }
 
   const header = rows[0].map((h) => h.trim());
@@ -164,7 +164,7 @@ export function parseCsv(input: Buffer | Uint8Array | string): CsvParseResult {
     const r = body[i];
     const isBlank = r.every((c) => c.trim() === "");
     if (isBlank) {
-      issues.push({ code: "blank_row", message: "Blank separator row", line: bodyLines[i] });
+      issues.push({ code: "blank_row", message: "Порожній рядок-розділювач", line: bodyLines[i] });
       continue;
     }
     if (r[0].trim() === "#EOF") {
@@ -173,7 +173,7 @@ export function parseCsv(input: Buffer | Uint8Array | string): CsvParseResult {
       if (Number.isNaN(declaredCount)) {
         issues.push({
           code: "eof_count_not_a_number",
-          message: `#EOF row declares "${r[1] ?? ""}", which is not a row count`,
+          message: `Рядок #EOF містить "${r[1] ?? ""}" — це не кількість рядків`,
           line: bodyLines[i],
         });
       }
@@ -183,7 +183,7 @@ export function parseCsv(input: Buffer | Uint8Array | string): CsvParseResult {
         if (trailing.length > 0) {
           issues.push({
             code: "rows_after_eof",
-            message: `${trailing.length} row(s) follow the #EOF terminator`,
+            message: `Після рядка #EOF є ще рядки: ${trailing.length}`,
             line: bodyLines[i + 1],
           });
         }

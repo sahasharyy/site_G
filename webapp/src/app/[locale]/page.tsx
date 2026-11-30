@@ -1,9 +1,10 @@
+import { BlueprintCorners } from "@/components/blueprint-corners";
 import Link from "next/link";
 import { SearchBox } from "@/components/search-box";
 import { prisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { categoryTree } from "@/lib/catalog-tree";
-import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
+import { countPositions, dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
 import type { Metadata } from "next";
 
@@ -22,6 +23,7 @@ export async function generateMetadata(props: {
   const { locale } = await props.params;
   if (!isLocale(locale)) return {};
   return {
+    description: dictionary(locale).metaHome,
     alternates: { canonical: `${siteUrl()}${localePath(locale)}`, languages: localeAlternates("", siteUrl()) },
   };
 }
@@ -30,7 +32,6 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
   const { locale } = await props.params;
   if (!isLocale(locale)) notFound();
   const l = locale as Locale;
-  const t = dictionary(l);
   const [tree, published] = await Promise.all([
     categoryTree(l),
     prisma.product.count({ where: { isPublished: true } }),
@@ -52,7 +53,7 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
         Geberit
       </h1>
       <p style={{ maxWidth: "60ch", color: "color-mix(in srgb,var(--color-text) 70%,transparent)", marginBottom: 30 }}>
-        {published} {t.positions}. <code>115.770.SI.5</code> · <code>115770SI5</code> ·{" "}
+        {countPositions(published, l)}. <code>115.770.SI.5</code> · <code>115770SI5</code> ·{" "}
         <code>115 770 si 5</code>
       </p>
 
@@ -69,10 +70,7 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
               className="blueprint"
               style={{ padding: "18px 20px", textDecoration: "none", color: "var(--color-text)" }}
             >
-              <i className="corner" />
-              <i className="corner" />
-              <i className="corner" />
-              <i className="corner" />
+              <BlueprintCorners />
               <div style={{ font: "600 17px/1.2 var(--font-heading)" }}>{node.nameUk}</div>
               <div
                 style={{
@@ -81,7 +79,7 @@ export default async function Home(props: { params: Promise<{ locale: string }> 
                   color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
                 }}
               >
-                {node.count} {t.positions}
+                {countPositions(node.count, l)}
               </div>
             </Link>
           ))}

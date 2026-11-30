@@ -103,6 +103,15 @@ export interface Dictionary {
   home: string;
   search: string;
   positions: string;
+  /** Plural forms of «позиція» for Intl.PluralRules categories (QA: «2 позицій»). */
+  positionForms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
+  /** Meta descriptions (QA: home, catalogue and categories had none). */
+  metaHome: string;
+  metaCatalogue: string;
+  /** `{name}` is replaced by the category name. */
+  metaCategory: string;
+  /** `{name}` and `{article}` are replaced. */
+  metaProduct: string;
   pages: string;
   admin: string;
   photoPending: string;
@@ -201,6 +210,11 @@ const uk: Dictionary = {
   home: "Головна",
   search: "Знайти",
   positions: "позицій",
+  positionForms: { one: "позиція", few: "позиції", many: "позицій", other: "позиції" },
+  metaHome: "Сантехнічні системи Geberit: інсталяції, змивні клавіші, трапи, каналізація, запчастини. Пошук за артикулом, ціни й наявність на складі в Києві.",
+  metaCatalogue: "Каталог Geberit: інсталяції, змивні клавіші, душові трапи, каналізація, трубопроводи й запчастини — з цінами й наявністю.",
+  metaCategory: "{name} Geberit — ціни, наявність на складі в Києві, пошук за артикулом. Заявка на рахунок онлайн.",
+  metaProduct: "{name} — артикул {article}. Сантехнічні системи Geberit.",
   pages: "Сторінки",
   admin: "Адміністрування",
   photoPending: "Фото готується",
@@ -298,6 +312,11 @@ const en: Dictionary = {
   home: "Home",
   search: "Search",
   positions: "positions",
+  positionForms: { one: "position", other: "positions" },
+  metaHome: "Geberit sanitary systems: installation frames, flush plates, shower drains, drainage and spare parts. Search by article number, prices and stock in Kyiv.",
+  metaCatalogue: "Geberit catalogue: installation frames, flush plates, shower drains, drainage, piping and spare parts — with prices and availability.",
+  metaCategory: "Geberit {name} — prices, stock in Kyiv, search by article number. Request an invoice online.",
+  metaProduct: "{name} — article {article}. Geberit sanitary systems.",
   pages: "Pages",
   admin: "Administration",
   photoPending: "Photo pending",
@@ -395,6 +414,11 @@ const ru: Dictionary = {
   home: "Главная",
   search: "Найти",
   positions: "позиций",
+  positionForms: { one: "позиция", few: "позиции", many: "позиций", other: "позиции" },
+  metaHome: "Сантехнические системы Geberit: инсталляции, клавиши смыва, трапы, канализация, запчасти. Поиск по артикулу, цены и наличие на складе в Киеве.",
+  metaCatalogue: "Каталог Geberit: инсталляции, клавиши смыва, душевые трапы, канализация, трубопроводы и запчасти — с ценами и наличием.",
+  metaCategory: "{name} Geberit — цены, наличие на складе в Киеве, поиск по артикулу. Заявка на счёт онлайн.",
+  metaProduct: "{name} — артикул {article}. Сантехнические системы Geberit.",
   pages: "Страницы",
   admin: "Администрирование",
   photoPending: "Фото готовится",
@@ -467,3 +491,27 @@ export function dictionary(locale: Locale): Dictionary {
 
 /** BCP 47 tags for Intl formatting. */
 export const INTL_LOCALE: Record<Locale, string> = { uk: "uk-UA", en: "en-GB", ru: "ru-UA" };
+
+/** «1 позиція», «2 позиції», «5 позицій», «21 позиція» — in each language's own rules. */
+export function countPositions(n: number, locale: Locale): string {
+  const forms = dictionary(locale).positionForms;
+  const rule = new Intl.PluralRules(INTL_LOCALE[locale]).select(n);
+  return `${n} ${forms[rule] ?? forms.other}`;
+}
+
+/**
+ * Units as the feed spells them (Ukrainian) and as each language writes them.
+ * Russian writes these the same way; English does not (QA: «/ шт», «1120 мм»
+ * on English pages).
+ */
+const UNIT_EN: Record<string, string> = {
+  шт: "pcs", компл: "set", упак: "pack", м: "m", мм: "mm", см: "cm", кг: "kg", г: "g", л: "l",
+  "л/с": "l/s", "л/хв": "l/min", бар: "bar", "м²": "m²", "м³": "m³", Вт: "W", В: "V",
+};
+export function unitLabel(unit: string, locale: Locale): string {
+  return locale === "en" ? (UNIT_EN[unit] ?? unit) : unit;
+}
+
+export function fillTemplate(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
+}

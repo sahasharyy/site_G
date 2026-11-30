@@ -57,3 +57,10 @@ test("no text colour is mixed from --color-text below 65%", () => {
 test("hard-coded status colours are readable", () => {
   for (const colour of ["#9a5c1c", "#b3261e"]) assert.ok(contrast(colour, token("color-bg")) >= 4.5, colour);
 });
+
+test("corner marks are always placed in a corner (QA: they sat on the first letter)", () => {
+  // An absolutely positioned mark with no corner class lands where it would
+  // have flowed — on top of the card's first word.
+  const offenders = files("src").filter((f) => /className="corner"/.test(readFileSync(f, "utf8")));
+  assert.deepEqual(offenders, [], "use <BlueprintCorners />");
+});

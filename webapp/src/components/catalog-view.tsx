@@ -9,6 +9,7 @@
  */
 
 import Link from "next/link";
+import { BlueprintCorners } from "@/components/blueprint-corners";
 import {
   activeFacetCount,
   catalogHref,
@@ -62,16 +63,6 @@ const label = {
   color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
 };
 
-function Corners() {
-  return (
-    <>
-      <i className="corner" />
-      <i className="corner" />
-      <i className="corner" />
-      <i className="corner" />
-    </>
-  );
-}
 
 export function SortControl({
   state,
@@ -185,7 +176,7 @@ export function ProductTile({ doc, rate, locale }: { doc: ProductDocument; rate:
   const uah = doc.priceEur * (doc.rateOverride ?? rate);
   return (
     <article className="blueprint" style={{ padding: "16px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
-      <Corners />
+      <BlueprintCorners />
       <span style={{ ...label, color: "var(--color-accent)" }}>{doc.article}</span>
       <Link
         href={localePath(locale, `product/${doc.slug}`)}
@@ -297,7 +288,7 @@ export function CatalogResults({
             className="blueprint"
             style={{ padding: "12px 14px", marginBottom: 16, fontSize: 13 }}
           >
-            <Corners />
+            <BlueprintCorners />
             {outcome.fallback === "filters_dropped"
               ? t.widened
               : t.otherFinishes}
@@ -339,7 +330,7 @@ export function CategoryNav({
   if (tree.length === 0) return null;
   return (
     <nav style={{ display: "flex", flexDirection: "column", gap: 14 }} aria-label={t.categories}>
-      <span style={label}>Категорії</span>
+      <span style={label}>{t.categories}</span>
       {tree.map((node) => (
         <div key={node.id} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           <Link

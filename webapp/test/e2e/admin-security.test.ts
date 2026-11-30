@@ -352,3 +352,22 @@ describe("the sign-in page (QA)", () => {
     assert.doesNotMatch(html, /autoComplete="username"[^>]*value="admin"|value="admin"[^>]*autoComplete="username"/i);
   });
 });
+
+describe("admin passwords are at least 12 characters (QA)", () => {
+  test("eleven is refused, in Ukrainian; twelve is accepted", async () => {
+    const cookie = await signIn(randomIp("10.45.0"));
+    const post = (password: string) =>
+      fetch(`${BASE}/api/admin/users`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ username: `e2e-pw-${Date.now()}-${password.length}`, password, role: "EDITOR" }),
+      });
+    const short = await post("a".repeat(11));
+    assert.equal(short.status, 400);
+    assert.match(((await short.json()) as { error: string }).error, /щонайменше 12 символів/);
+    const ok = await post("b".repeat(12));
+    const text = await ok.text();
+    assert.equal(ok.status, 200, text);
+    await prisma.adminUser.delete({ where: { id: (JSON.parse(text) as { user: { id: number } }).user.id } });
+  });
+});

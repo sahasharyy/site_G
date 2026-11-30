@@ -7,7 +7,7 @@ import type { RawSearchParams } from "@/lib/search";
 import { categoryBySlug, categoryTree, findCategoryNode } from "@/lib/catalog-tree";
 import { SearchBox } from "@/components/search-box";
 import { CatalogResults, CategoryNav, Breadcrumb } from "@/components/catalog-view";
-import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
+import { dictionary, fillTemplate, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
 import { indexingFor, robotsMeta } from "@/lib/seo/indexing";
 
@@ -42,6 +42,7 @@ export async function generateMetadata(props: {
 
   return {
     title: category.nameUk,
+    description: fillTemplate(dictionary(locale).metaCategory, { name: category.nameUk }),
     robots: robotsMeta(verdict),
     alternates: {
       canonical: `${siteUrl()}${verdict.canonicalPath}`,

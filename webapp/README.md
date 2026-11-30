@@ -38,7 +38,7 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 261 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 267 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
@@ -298,11 +298,15 @@ Storage is one interface, two drivers: local files under `var/media/` for
 development and the tests, and any S3-compatible store with `MEDIA_CDN_URL` in
 front for production. Images are never in the database.
 
-> **Not yet verified against a live endpoint.** The S3 driver signs its own
-> requests (Signature V4) rather than adding an SDK for four HTTP calls. Its
-> structure and determinism are tested — every input that should change the
-> signature does — but no bucket has ever accepted one of these requests.
-> **One upload against the real bucket is required before relying on it.**
+> **The signer is verified; the driver has not met a live bucket.** The S3
+> driver signs its own requests (Signature V4) rather than adding an SDK for
+> four HTTP calls. It reproduces, byte for byte, the signatures AWS publishes
+> for its four worked S3 examples (`test/media.test.ts`), plus the spec's rules
+> those examples do not exercise (parameter order, repeated spaces); every input
+> that should change the signature does. What remains unproven is everything
+> around the signature — endpoint and bucket addressing, a provider's quirks
+> (R2, MinIO), permissions. **One upload against the real bucket is still
+> required before relying on it.**
 
 ## Prices
 

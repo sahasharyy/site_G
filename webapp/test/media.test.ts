@@ -236,3 +236,49 @@ describe("the mirror will not run without a legal answer", () => {
     assert.match(r.output, /nothing was fetched, processed or stored/);
   });
 });
+
+/**
+ * AWS's own worked examples (S3 docs, "Signature Calculations for the
+ * Authorization Header", example credentials). The signatures are AWS's; a
+ * hand-written signer either reproduces them exactly or is wrong. They cover
+ * an extra signed header, an encoded path character, an empty query value
+ * and a sorted multi-parameter query.
+ */
+describe("SigV4 against AWS's published S3 examples", () => {
+  const creds = {
+    accessKeyId: "AKIAIOSFODNN7EXAMPLE",
+    secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    region: "us-east-1",
+    service: "s3",
+    now: new Date("2013-05-24T00:00:00Z"),
+  };
+  const cases = [
+    { name: "GET object with a Range header", method: "GET", url: "https://examplebucket.s3.amazonaws.com/test.txt",
+      headers: { range: "bytes=0-9" }, payload: "",
+      sig: "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41" },
+    { name: "PUT object, $ in the key, storage class", method: "PUT", url: "https://examplebucket.s3.amazonaws.com/test$file.text",
+      headers: { date: "Fri, 24 May 2013 00:00:00 GMT", "x-amz-storage-class": "REDUCED_REDUNDANCY" }, payload: "Welcome to Amazon S3.",
+      sig: "98ad721746da40c64f1a55b78f14c238d841ea1380cd77a1b5971af0ece108bd" },
+    { name: "GET ?lifecycle (empty query value)", method: "GET", url: "https://examplebucket.s3.amazonaws.com/?lifecycle",
+      headers: {}, payload: "",
+      sig: "fea454ca298b7da1c68078a5d1bdbfbbe0d65c699e0f91ac7a200a0136783543" },
+    { name: "list objects (two sorted parameters)", method: "GET", url: "https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J",
+      headers: {}, payload: "",
+      sig: "34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7" },
+  ];
+  // The spec, not AWS's examples, fixes these two: parameters are signed in
+  // sorted order whatever order they were written in, and runs of spaces in
+  // a header value are signed as one. So each must still yield AWS's signature.
+  cases.push(
+    { ...cases[3], name: "list objects, parameters written in the other order", url: "https://examplebucket.s3.amazonaws.com/?prefix=J&max-keys=2" },
+    { ...cases[1], name: "PUT object, a header value with doubled spaces", headers: { date: "Fri,  24 May 2013   00:00:00 GMT", "x-amz-storage-class": "REDUCED_REDUNDANCY" } },
+  );
+  for (const c of cases) {
+    test(c.name, () => {
+      const { Authorization } = signV4({
+        ...creds, method: c.method, url: new URL(c.url), headers: c.headers, payload: Buffer.from(c.payload),
+      });
+      assert.equal(Authorization.match(/Signature=([0-9a-f]+)/)![1], c.sig);
+    });
+  }
+});

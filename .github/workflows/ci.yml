@@ -65,6 +65,8 @@ jobs:
       ADMIN_SESSION_SECRET: ci-only-session-secret-0123456789abcdef
       MANAGER_EMAIL: manager@ci.invalid
       DEV_INBOX_DIR: var/dev-inbox
+      # pg_dump/pg_restore matching the server's major (see "PostgreSQL client").
+      PG_BIN_DIR: /usr/lib/postgresql/16/bin
 
     steps:
       - uses: actions/checkout@v5
@@ -78,6 +80,14 @@ jobs:
       # devDependencies included deliberately: the Prisma CLI lives there.
       - name: Install
         run: npm ci
+
+      # The runner's default pg_dump is newer than PostgreSQL 16, and its dumps
+      # do not restore into 16 (`SET transaction_timeout`). Both the backup
+      # tests and the backup step need the client that matches the server.
+      - name: PostgreSQL client
+        run: |
+          test -x "$PG_BIN_DIR/pg_dump" || { sudo apt-get update && sudo apt-get install -y postgresql-client-16; }
+          "$PG_BIN_DIR/pg_dump" --version
 
       - name: Schema
         run: |
@@ -126,18 +136,10 @@ jobs:
       # dump, restore into a scratch database, compare every table. A backup
       # script that only ever runs on the production server is first tested
       # on the day it is needed.
-      #
-      # The client must match the server's major. The runner's default
-      # pg_dump is newer than PostgreSQL 16, and its dumps do not restore into
-      # 16 (`SET transaction_timeout`) — the first CI run found exactly that.
       - name: Backup and restore
         env:
           BACKUP_DIR: ${{ runner.temp }}/backups
-          PG_BIN_DIR: /usr/lib/postgresql/16/bin
-        run: |
-          test -x "$PG_BIN_DIR/pg_dump" || { sudo apt-get update && sudo apt-get install -y postgresql-client-16; }
-          "$PG_BIN_DIR/pg_dump" --version
-          npm run backup:db
+        run: npm run backup:db
 
       # Reports rather than fixes: npm audit fix has twice proposed downgrading
       # Prisma to 6.x, which would undo the schema and the driver adapter.

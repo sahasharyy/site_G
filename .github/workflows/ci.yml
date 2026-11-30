@@ -126,7 +126,7 @@ jobs:
 
       - name: Start the server
         run: |
-          npx next start &
+          npm run start &
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null http://127.0.0.1:3000/uk && exit 0
             sleep 1

@@ -93,9 +93,18 @@ const SORT: Record<SortOrder, string[] | undefined> = {
   name: ["name_uk:asc"],
 };
 
-function quote(v: string): string {
-  return `"${v.replace(/"/g, '\\"')}"`;
+/**
+ * A value as a Meilisearch filter string literal.
+ *
+ * Backslashes are escaped first, then quotes. Escaping quotes alone let a
+ * value ending in a backslash escape the escape: `x\" OR isSparePart = true`
+ * closed the literal and rewrote the filter (security review — it answered
+ * 500, but the filter was no longer ours).
+ */
+export function quoteFilterValue(v: string): string {
+  return `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
+const quote = quoteFilterValue;
 
 /** Facet clauses. Several values of one facet are OR-ed, different facets AND-ed. */
 function buildFilter(query: SearchQuery): string[] {

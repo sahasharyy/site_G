@@ -91,6 +91,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-geberit}:${POSTGRES_PASSWORD:-geberit}@db:5432/${POSTGRES_DB:-geberit}?schema=public
       MEILI_HOST: http://search:7700
       MEILI_API_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
+      # This file publishes the app's port directly, with nothing in front: no
+      # forwarded header can be trusted, and the rate limits use the TCP peer.
+      # Put a reverse proxy in front, and set this to the number of them.
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-0}
     depends_on:
       db:
         condition: service_healthy

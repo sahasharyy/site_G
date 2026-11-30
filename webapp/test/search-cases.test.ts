@@ -29,6 +29,7 @@ import {
 } from "../src/lib/search";
 import { setEurRate } from "../src/lib/settings";
 import { PRODUCT_INDEX_SETTINGS, SERIES_SPELLINGS } from "../src/lib/search/settings";
+import { quoteFilterValue } from "../src/lib/search/query";
 import type { Meilisearch } from "meilisearch";
 
 const FIXTURES = join(import.meta.dirname, "fixtures");
@@ -321,5 +322,23 @@ describe("series typed in Cyrillic (QA M10)", () => {
       }
       assert.equal(PRODUCT_INDEX_SETTINGS.synonyms?.[latin], undefined, `${latin} must not expand into Cyrillic`);
     }
+  });
+});
+
+describe("a facet value cannot rewrite the filter (security review)", () => {
+  test("a trailing backslash does not escape the escape", () => {
+    assert.equal(quoteFilterValue(String.raw`x\" OR isSparePart = true`), String.raw`"x\\\" OR isSparePart = true"`);
+  });
+
+  test("an injected value finds nothing and leaks no spare part", async () => {
+    const outcome = await searchProducts(
+      search,
+      { color: [String.raw`x\" OR isSparePart = true OR color = \"y`] },
+      NAMES.live
+    );
+    // The literal colour matches nothing, so the page offers its usual
+    // alternatives — goods only. Before the fix the value rewrote the filter.
+    assert.equal(outcome.fallback, "filters_dropped", "the value should have matched nothing, as a plain colour");
+    assert.ok(outcome.hits.every((h) => h.isSparePart === false), "a spare part leaked into the goods listing");
   });
 });

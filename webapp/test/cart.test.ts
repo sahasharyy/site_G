@@ -21,7 +21,7 @@ import {
   MAX_QTY,
 } from "../src/lib/cart/cookie";
 import { validateRequest, requestNumber } from "../src/lib/cart/request-form";
-import { RateLimiter, clientIp } from "../src/lib/rate-limit";
+import { RateLimiter, clientIp, clientIpConfigProblem } from "../src/lib/rate-limit";
 
 // ── The cookie ───────────────────────────────────────────────────────────────
 
@@ -260,5 +260,39 @@ describe("deciding who the caller is", () => {
 
   test("no usable address means one shared bucket, not a free pass", () => {
     assert.equal(clientIp(h()), "unknown");
+  });
+});
+
+describe("the caller's address cannot be chosen by the caller (security review)", () => {
+  const H = (o: Record<string, string>) => new Headers(o);
+
+  test("X-Real-IP is never trusted — rotating it used to defeat the login limiter", () => {
+    const keys = new Set(
+      ["198.51.100.1", "198.51.100.2", "198.51.100.3"].map((ip) =>
+        clientIp(H({ "x-real-ip": ip, "x-geberit-peer": "203.0.113.50" }), 0)
+      )
+    );
+    assert.deepEqual([...keys], ["203.0.113.50"]);
+  });
+
+  test("exposed directly (0 proxies), a forged X-Forwarded-For is ignored for the TCP peer", () => {
+    assert.equal(clientIp(H({ "x-forwarded-for": "6.6.6.6", "x-geberit-peer": "203.0.113.50" }), 0), "203.0.113.50");
+  });
+
+  test("callers without any header are told apart by their peer — no shared bucket to lock everyone out", () => {
+    assert.notEqual(
+      clientIp(H({ "x-geberit-peer": "203.0.113.50" }), 0),
+      clientIp(H({ "x-geberit-peer": "203.0.113.51" }), 0)
+    );
+  });
+
+  test("behind a proxy that wrote nothing, the peer is used, not a client-chosen value", () => {
+    assert.equal(clientIp(H({ "x-geberit-peer": "10.0.0.2" }), 1), "10.0.0.2");
+  });
+
+  test("the startup check names both misconfigurations", () => {
+    assert.match(clientIpConfigProblem({} as unknown as NodeJS.ProcessEnv)!, /TRUSTED_PROXY_COUNT is not set/);
+    assert.match(clientIpConfigProblem({ TRUSTED_PROXY_COUNT: "0" } as unknown as NodeJS.ProcessEnv)!, /peer-address\.cjs is not loaded/);
+    assert.equal(clientIpConfigProblem({ TRUSTED_PROXY_COUNT: "1" } as unknown as NodeJS.ProcessEnv), null);
   });
 });

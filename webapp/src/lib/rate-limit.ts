@@ -109,10 +109,10 @@ export const loginLimiter = new RateLimiter({ limit: 10, windowMs: 15 * 60_000 }
  * never fires. Counting from the right skips exactly the entries our own
  * infrastructure wrote and lands on the address the client could not choose.
  *
- * Default 1: one reverse proxy (nginx, a load balancer) in front of the app,
- * which is how this is deployed. Set to 0 only when the app is exposed directly,
- * where there is no proxy to have written anything and no trustworthy address in
- * the header at all.
+ * Default 1: one reverse proxy (nginx, a load balancer) in front of the app.
+ * 0 when the app is exposed directly — docker-compose.yml sets that, because it
+ * publishes the app's port as it is. With 0 the header is ignored entirely and
+ * the address is the TCP peer's, written by peer-address.cjs.
  */
 const TRUSTED_PROXIES = Number.parseInt(process.env.TRUSTED_PROXY_COUNT ?? "1", 10) || 0;
 
@@ -124,19 +124,40 @@ const TRUSTED_PROXIES = Number.parseInt(process.env.TRUSTED_PROXY_COUNT ?? "1", 
  * header does not escape the limit, they join a queue with everyone else who
  * did. Silently allowing them would be the wrong way round.
  */
-export function clientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded && TRUSTED_PROXIES > 0) {
-    const hops = forwarded
+export function clientIp(headers: Headers, trustedProxies: number = TRUSTED_PROXIES): string {
+  // The TCP peer, as peer-address.cjs saw it. Always overwritten there, so a
+  // client cannot choose it.
+  const peer = headers.get(PEER_HEADER)?.trim() || null;
+
+  if (trustedProxies > 0) {
+    const hops = (headers.get("x-forwarded-for") ?? "")
       .split(",")
       .map((h) => h.trim())
       .filter(Boolean);
-    // The entry our nearest trusted proxy wrote. If the client sent fewer hops
-    // than we expect, the index falls off the left end and there is nothing
-    // trustworthy here — which is the honest answer, not an excuse to take one
-    // the client chose.
-    const index = hops.length - TRUSTED_PROXIES;
+    // The entry our nearest trusted proxy wrote. If there are fewer hops than
+    // proxies, no proxy of ours wrote one — fall back to the peer rather than
+    // to anything the client chose.
+    const index = hops.length - trustedProxies;
     if (index >= 0 && hops[index]) return hops[index];
   }
-  return headers.get("x-real-ip")?.trim() || "unknown";
+
+  // X-Real-IP is never read: with no proxy of ours to overwrite it, it is
+  // whatever the client says — the security review rotated it and the login
+  // limiter never fired.
+  return peer ?? "unknown";
+}
+
+/** Set by peer-address.cjs on every request; see that file. */
+export const PEER_HEADER = "x-geberit-peer";
+
+/** For the startup check: is the address the limiter keys on trustworthy? */
+export function clientIpConfigProblem(env: NodeJS.ProcessEnv = process.env): string | null {
+  const preloaded = (globalThis as { __geberitPeerAddress?: boolean }).__geberitPeerAddress === true;
+  if (env.TRUSTED_PROXY_COUNT === undefined) {
+    return "TRUSTED_PROXY_COUNT is not set. It decides which address the login and request-form limits key on: the number of reverse proxies in front of the app, 0 if it is exposed directly. Assuming 1 — wrong, and spoofable, if nothing sits in front.";
+  }
+  if ((Number.parseInt(env.TRUSTED_PROXY_COUNT, 10) || 0) === 0 && !preloaded) {
+    return "TRUSTED_PROXY_COUNT=0 but peer-address.cjs is not loaded (start with `node -r ./peer-address.cjs server.js`). Without it every caller shares one rate-limit bucket, and ten wrong passwords from anyone lock everyone out.";
+  }
+  return null;
 }

@@ -59,10 +59,13 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --chown=nextjs:nodejs docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# Writes the TCP peer's address into a header Next passes on; the rate limits
+# need an address a client cannot choose (see peer-address.cjs).
+COPY --chown=nextjs:nodejs peer-address.cjs ./peer-address.cjs
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 USER nextjs
 EXPOSE 3000
 
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["node", "server.js"]
+CMD ["node", "-r", "./peer-address.cjs", "server.js"]

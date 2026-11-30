@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "NODE_OPTIONS='--require ./peer-address.cjs' next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:setup": "prisma migrate deploy && prisma db seed",

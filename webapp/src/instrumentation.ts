@@ -46,6 +46,14 @@ export async function register() {
     (globalThis as unknown as { process: { exit(code: number): never } }).process.exit(1);
   }
 
+  // The rate limits key on the caller's address; if that address can be chosen
+  // by the caller, or is the same for everyone, the limits protect nothing.
+  if (process.env.NODE_ENV === "production") {
+    const { clientIpConfigProblem } = await import("./lib/rate-limit");
+    const problem = clientIpConfigProblem();
+    if (problem) console.error(`\n[startup] ${problem}\n`);
+  }
+
   // Monitoring must not stop the shop from opening — but a DSN that is set and
   // unreadable means errors silently go nowhere, so say so where it is seen.
   if (process.env.SENTRY_DSN) {

@@ -54,8 +54,12 @@ interface FlashCookie {
 }
 
 const TTL_MS = 60_000;
-/** A ceiling, so a flood of failed submissions cannot grow the store without end. */
-const MAX_ENTRIES = 5_000;
+/**
+ * A ceiling, so a flood of failed submissions cannot grow the store without
+ * end. With each field capped at twice its limit (request-action.ts), an
+ * entry is at most ~12 KB: about 12 MB at the ceiling.
+ */
+const MAX_ENTRIES = 1_000;
 
 interface Held {
   values: Record<string, string>;

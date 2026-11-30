@@ -29,6 +29,8 @@ export function checkAdminWrite(input: {
   siteUrl: string | undefined;
   contentType: string | null;
   contentLength: string | null;
+  /** The one admin endpoint a plain HTML form posts to: the import upload. */
+  multipartAllowed?: boolean;
 }): OriginVerdict {
   if (SAFE.has(input.method.toUpperCase())) return { ok: true };
 
@@ -54,7 +56,9 @@ export function checkAdminWrite(input: {
   }
 
   const hasBody = input.contentLength !== null && input.contentLength !== "0";
-  if (hasBody && !/^application\/json\b/i.test(input.contentType ?? "")) {
+  const isJson = /^application\/json\b/i.test(input.contentType ?? "");
+  const isMultipart = input.multipartAllowed === true && /^multipart\/form-data\b/i.test(input.contentType ?? "");
+  if (hasBody && !isJson && !isMultipart) {
     return { ok: false, status: 415, reason: "the admin API takes JSON" };
   }
   return { ok: true };

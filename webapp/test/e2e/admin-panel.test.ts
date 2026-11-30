@@ -270,16 +270,16 @@ describe("the import screen", () => {
     });
 
     const imports = await get("/admin/imports");
-    const action = actionIdFor(imports, 'name="file"');
+    // The form posts to a route now, not a Server Action (1 MB cap).
+    assert.match(imports, /action="\/api\/admin\/imports"/);
 
     const body = new FormData();
-    body.set(action, "");
     body.set("kind", "products");
     const { readFile } = await import("node:fs/promises");
     const bytes = await readFile("test/fixtures/products_vat_not_included.csv");
     body.set("file", new Blob([bytes], { type: "text/csv" }), "products_vat_not_included.csv");
 
-    const upload = await fetch(`${BASE}/admin/imports`, {
+    const upload = await fetch(`${BASE}/api/admin/imports`, {
       method: "POST",
       headers: { cookie },
       body,
@@ -509,5 +509,38 @@ describe("personal data leaves a trail (D3)", () => {
       await prisma.requestAccess.deleteMany({ where: { requestId: { in: [fresh.id, expired.id] } } });
       await prisma.orderRequest.deleteMany({ where: { id: { in: [fresh.id, expired.id] } } });
     }
+  });
+});
+
+describe("import files of real size (security review)", () => {
+  const bigAttributes = () => {
+    const rows = Array.from({ length: 32000 }, (_, i) => `"111.300.00.5";"height";"${1000 + i}";"мм"\r\n`);
+    return `\ufeff"article";"attr_key";"attr_value";"unit"\r\n${rows.join("")}"#EOF";${rows.length}\r\n`;
+  };
+
+  test("a 1.3 MB attributes file reaches its preview — it used to get a 413", async () => {
+    const csv = bigAttributes();
+    assert.ok(Buffer.byteLength(csv) > 1_200_000);
+    const body = new FormData();
+    body.set("kind", "attributes");
+    body.set("file", new Blob([csv], { type: "text/csv" }), "attributes.csv");
+    const res = await fetch(`${BASE}/api/admin/imports`, { method: "POST", headers: { cookie }, body, redirect: "manual" });
+    assert.equal(res.status, 303);
+    assert.match(res.headers.get("location") ?? "", /^\/admin\/imports\/[0-9a-f-]{36}$/);
+  });
+
+  test("a cross-site form cannot upload, and nobody can without a session", async () => {
+    const body = () => {
+      const f = new FormData();
+      f.set("kind", "products");
+      f.set("file", new Blob(["x"], { type: "text/csv" }), "x.csv");
+      return f;
+    };
+    const foreign = await fetch(`${BASE}/api/admin/imports`, {
+      method: "POST", headers: { cookie, origin: "https://evil.example" }, body: body(), redirect: "manual",
+    });
+    assert.equal(foreign.status, 403);
+    const anonymous = await fetch(`${BASE}/api/admin/imports`, { method: "POST", body: body(), redirect: "manual" });
+    assert.equal(anonymous.status, 401);
   });
 });

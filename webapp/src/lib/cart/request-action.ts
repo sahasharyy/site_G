@@ -21,7 +21,7 @@ import { mailer } from "@/lib/mail";
 import { clientIp, requestFormLimiter } from "@/lib/rate-limit";
 import { isLocale, localePath, DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 import { readCart, writeCart } from "./cookie";
-import { validateRequest, type FieldErrors } from "./request-form";
+import { FIELD_MAX, validateRequest, type FieldErrors } from "./request-form";
 import { submitRequest } from "./submit";
 import { setFlash } from "./flash";
 
@@ -43,10 +43,13 @@ function echo(form: FormData): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of ECHOED) {
     const v = form.get(key);
-    // Capped: these wait in server memory for a minute, and a hostile post can
-    // be far longer than any field allows. Generous enough to hand back
-    // everything a person typed, including a too-long comment to shorten.
-    if (typeof v === "string" && v !== "") out[key] = v.slice(0, 8_000);
+    // Capped at twice the field's limit: these wait in server memory for a
+    // minute, and a hostile post can be far longer than any field allows.
+    // Twice is room to hand back a too-long comment for shortening; more is
+    // memory an anonymous caller could fill (security review — it was 8 000
+    // characters a field, some 800 MB at the entry ceiling).
+    const cap = 2 * ((FIELD_MAX as Record<string, number>)[key] ?? 100);
+    if (typeof v === "string" && v !== "") out[key] = v.slice(0, cap);
   }
   return out;
 }

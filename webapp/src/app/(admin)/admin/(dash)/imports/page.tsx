@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { isOwner } from "@/lib/admin-guard";
-import { uploadImportAction, rollbackImportAction } from "@/lib/admin/import-actions";
+import { rollbackImportAction } from "@/lib/admin/import-actions";
 import { IMPORT_KINDS } from "@/lib/admin/import-run";
 import {
   PageTitle,
@@ -65,6 +65,7 @@ export default async function ImportsPage(props: {
       )}
       {params.error === "file" && <Notice kind="error">Оберіть файл.</Notice>}
       {params.error === "kind" && <Notice kind="error">Невідомий тип файла.</Notice>}
+      {params.error === "too_large" && <Notice kind="error">Файл більший за 25 МБ.</Notice>}
       {params.error === "apply" && <Notice kind="error">Не вдалося застосувати: {message}</Notice>}
       {params.error === "rollback" && <Notice kind="error">Відкат не вдався: {message}</Notice>}
 
@@ -72,7 +73,8 @@ export default async function ImportsPage(props: {
         <h2 style={{ font: "600 15px/1.2 var(--font-heading)", margin: "0 0 12px" }}>
           Завантажити файл
         </h2>
-        <form action={uploadImportAction} encType="multipart/form-data">
+        {/* A route, not a Server Action: those refuse bodies over 1 MB (see the route). */}
+        <form action="/api/admin/imports" method="post" encType="multipart/form-data">
           <label style={{ display: "block", marginBottom: 12 }}>
             <Label>Тип файла</Label>
             <select name="kind" defaultValue="products" style={inputStyle} aria-label="Тип файла">

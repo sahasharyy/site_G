@@ -13,14 +13,7 @@ import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-guard";
 import { applyImport, applyPriceOverrides, logRejectedImport, restoreSnapshot } from "@/lib/import";
 import { searchSnapshotter } from "@/lib/admin/search-snapshot";
-import {
-  discardStaged,
-  isImportKind,
-  readStaged,
-  stageUpload,
-  sweepStaging,
-  validateStaged,
-} from "./import-run";
+import { discardStaged, readStaged, validateStaged } from "./import-run";
 
 async function actor(role?: "OWNER"): Promise<string> {
   const session = await getAdminSession();
@@ -33,25 +26,6 @@ async function actor(role?: "OWNER"): Promise<string> {
   return user?.username ?? `#${session.uid}`;
 }
 
-/** Upload a file and go to its preview. Nothing is written to the catalogue. */
-export async function uploadImportAction(form: FormData): Promise<void> {
-  await actor();
-
-  const kind = String(form.get("kind") ?? "");
-  if (!isImportKind(kind)) redirect("/admin/imports?error=kind");
-
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) redirect("/admin/imports?error=file");
-
-  // Abandoned previews are swept when a new one is made, rather than while a
-  // page renders: a GET should not be doing filesystem housekeeping.
-  await sweepStaging();
-
-  const bytes = Buffer.from(await (file as File).arrayBuffer());
-  const staged = await stageUpload(kind, (file as File).name || `${kind}.csv`, bytes);
-
-  redirect(`/admin/imports/${staged.id}`);
-}
 
 /**
  * Apply a staged file.

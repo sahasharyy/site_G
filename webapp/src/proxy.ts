@@ -74,6 +74,8 @@ export async function proxy(request: NextRequest) {
       siteUrl: process.env.SITE_URL,
       contentType: request.headers.get("content-type"),
       contentLength: request.headers.get("content-length"),
+      // Origin and Sec-Fetch-Site still apply: a cross-site form is refused.
+      multipartAllowed: pathname === "/api/admin/imports",
     });
     if (!verdict.ok) return NextResponse.json({ error: verdict.reason }, { status: verdict.status });
   }

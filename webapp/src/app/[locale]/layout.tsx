@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "../globals.css";
+import { Analytics } from "@/components/analytics";
 import { Footer } from "@/components/footer";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { dictionary, isLocale, localeAlternates, localePath, LOCALES, type Locale } from "@/lib/locale";
@@ -26,6 +27,12 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
     metadataBase: new URL(siteUrl()),
     title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
     alternates: { languages: localeAlternates("", siteUrl()) },
+    // Search Console ownership, by meta tag (E3). Off unless set. A DNS record
+    // on the domain is the better method — it covers every prefix and
+    // protocol — and needs nothing from the code at all.
+    ...(process.env.GOOGLE_SITE_VERIFICATION
+      ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+      : {}),
   };
 }
 
@@ -76,6 +83,7 @@ export default async function LocaleLayout(props: {
           <div style={{ flex: 1 }}>{props.children}</div>
           <Footer locale={l} />
         </div>
+        <Analytics />
       </body>
     </html>
   );

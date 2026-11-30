@@ -16,7 +16,8 @@
     "purge:personal-data": "tsx --env-file-if-exists=.env scripts/purge-personal-data.ts",
     "load:fixtures": "tsx --env-file-if-exists=.env scripts/load-fixtures.ts",
     "test:e2e": "tsx --env-file-if-exists=.env --test test/e2e/*.test.ts",
-    "mirror:media": "tsx --env-file-if-exists=.env scripts/mirror-media.ts"
+    "mirror:media": "tsx --env-file-if-exists=.env scripts/mirror-media.ts",
+    "backup:db": "tsx --env-file-if-exists=.env scripts/backup-db.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",

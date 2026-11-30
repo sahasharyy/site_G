@@ -38,7 +38,7 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 231 tests — import gateway, pricing, search, URL state, cart, personal data
+npm test                    # 257 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
@@ -521,7 +521,8 @@ imports are properties of those systems):
 6. `npm run build`, then the server started on it
 7. end-to-end tests (`npm run test:e2e`) — Playwright with JavaScript off
 8. `check:indexing` — robots and canonical on every URL vs. the policy table
-9. `npm audit --audit-level=high` — reports, never fixes (see *Dependencies*)
+9. `backup:db` — dump, restore into a scratch database, compare (see *Monitoring and backups*)
+10. `npm audit --audit-level=high` — reports, never fixes (see *Dependencies*)
 
 **`image`** — builds the Docker image once `check` passes. A pull request builds
 it and throws it away, so a Dockerfile that stops working fails the pull
@@ -535,13 +536,97 @@ length of one job. Nothing in the workflow reaches production.
 
 **What has and has not been run.** The `check` sequence was run step by step in
 this environment against a database created from nothing (`geberit_ci`):
-every step passed — 231 unit tests, 78 end-to-end, 175 URLs, zero advisories.
+every step passed — 231 unit tests, 78 end-to-end, 175 URLs, zero advisories
+(the suite has grown since; the counts at the top of this file are current).
 The workflow file itself has not yet run on GitHub, and the Docker image has
 never been built anywhere: its first build is that `image` job.
 
 **Release target is not settled.** The image is published; nothing deploys it.
 Where production runs (a VPS with compose, a container platform) is a decision
 for the owner, and the deployment step is left out until it is made.
+
+## Monitoring and backups
+
+Everything here is **off until configured**; with no variables set the site
+behaves exactly as before. The variables are listed in `.env.example`.
+
+### Errors — Sentry
+
+Every server error (pages, route handlers, server actions) reaches
+`onRequestError` in `src/instrumentation.ts`, which sends it to Sentry when
+`SENTRY_DSN` is set. There is no Sentry SDK: what is needed is one HTTP request
+in Sentry's envelope format, and `src/lib/observability/sentry.ts` is that
+request. The SDK would have wrapped the build, instrumented the browser bundle
+and added megabytes to a storefront that ships almost no JavaScript.
+
+What a report carries: the error type, message and stack, the HTTP method,
+the path **without its query string**, the route and the release. What it does
+not: headers, cookies, query strings, bodies, IPs, user identities. Email
+addresses and phone-like numbers are scrubbed from the message too — a
+database error can quote the value it failed on, and the request form takes a
+name and a phone number that a third-party processor has no business holding
+past the retention window (D3).
+
+Reporting never throws and gives up after two seconds. A DSN that is set but
+malformed is reported on stderr at startup; the site still starts.
+
+*Checked:* a server started against a missing database, with the DSN pointed at
+a local endpoint, delivered one envelope per failing request, with route and
+stack, and without the phone number and email that were in the query string.
+Not checked: delivery to sentry.io itself, which needs an account.
+
+### Traffic — Google Analytics 4
+
+Set `GA4_ID` (`G-…`). The tag is rendered by the storefront layout only — the
+admin panel has its own root layout and never loads it. The variable is read
+**per request**, not baked in at build time (no `NEXT_PUBLIC_`), so the one
+image CI builds works in every environment. The ID is validated before it is
+written into a script.
+
+> **Not decided here: cookie consent.** GA4 sets cookies. Whether that needs a
+> consent banner first (and what it must say) is a legal question for the
+> owner, not a code one. Until it is answered, leave `GA4_ID` unset in
+> production.
+
+### Search Console
+
+Verify ownership with a **DNS TXT record** on the domain — it covers every
+protocol and prefix and needs nothing from the code. If a meta tag is
+preferred, set `GOOGLE_SITE_VERIFICATION`; it is emitted on every storefront
+page. Then submit the three sitemaps (`/sitemap/uk.xml`, `/en.xml`, `/ru.xml`),
+which `robots.txt` already lists.
+
+### Database backups — with a restore every time
+
+```bash
+npm run backup:db
+```
+
+Each run **dumps, restores the dump into a scratch database, compares every
+table's row count with the source, and drops the scratch database** — and only
+then gives the file its final name (`var/backups/geberit-<UTC time>.dump`). The
+counts come from the same snapshot the dump is made from, so live traffic
+cannot make a good backup look bad or the reverse. Any failure — including a
+truncated or corrupt file, which is reported in those words — deletes the
+partial file and exits non-zero, so cron notices; with `SENTRY_DSN` set it is
+reported there too.
+
+- **Credentials** go to `pg_dump`/`pg_restore` through libpq's environment,
+  never the command line, where other users could read them in `ps`.
+- **The test restore** needs `CREATEDB` on the source server, or a separate
+  server in `BACKUP_VERIFY_URL` — the better option: a restore that works on
+  another machine proves more.
+- **Dumps hold personal data.** Files are owner-only (0600) and the directory
+  0700. Verified dumps older than `BACKUP_KEEP_DAYS` (30) are deleted — never
+  the newest — because otherwise data erased under the retention rule would
+  live on in every older backup. An erased request therefore disappears from
+  backups at most 30 days after it disappears from the database.
+- **Off-site copies are not made here.** Where they go and under whose account
+  is the operator's decision; a backup on the database's own disk does not
+  survive that disk. Restoring for real:
+  `pg_restore --no-owner --no-privileges --dbname=<empty database> <file>`.
+
+CI runs the whole loop on every push (step 9 above).
 
 ## What exists today
 
@@ -554,7 +639,10 @@ so all of blocks A, B and C are complete. Block D is the admin panel and its
 security, block E the image pipeline, CI and monitoring. All of block D is done — D1
 (authentication security), D2 (the admin panel), D3 (personal-data retention) — and so are
 E1 (the image pipeline, built but not run against the real CDN, see *Images*) and E2
-(continuous integration). E3, monitoring and backups, is not.
+(continuous integration), and E3 (monitoring and backups) — so all of blocks A–E are done.
+What remains is outside the agent's remit: the legal questions (image rights, cookie
+consent, the legal pages), accounts (Sentry, GA4, Search Console, object storage), and
+choosing where production runs.
 
 Working routes (storefront routes exist under each of `/uk`, `/en`, `/ru`):
 
@@ -607,10 +695,13 @@ src/lib/rate-limit.ts    fixed-window limiter for the request form and admin log
 src/lib/mail.ts          Resend over HTTPS, or an .eml dev inbox when unconfigured
 src/lib/admin-auth.ts    session secret, tokens, password hashing — no fallbacks
 src/lib/admin-session.ts the server-side session registry: issue, resolve, revoke
-src/instrumentation.ts   startup checks; refuses to boot without the session secret
+src/instrumentation.ts   startup checks (no session secret, no start); server errors to Sentry
 src/lib/admin/           admin service layer: import staging, actions, search snapshot,
                          personal data: retention, erasure, the access journal
 src/lib/media/           image derivatives, storage (local disk or S3), srcset
+src/lib/observability/   error reports to Sentry — what is sent and what never is
+src/lib/ops/backup.ts    dump, test-restore, compare, prune
+src/components/analytics.tsx  GA4, storefront only, off unless configured
 src/proxy.ts              exposes the request path to server components
 src/app/[locale]/         storefront, one root layout per locale
 src/app/(admin)/          admin panel, its own root layout, no locale prefix
@@ -620,6 +711,7 @@ scripts/check-indexing.ts robots/canonical on the running site vs. the policy ta
 scripts/load-fixtures.ts  the test catalogue, through the import gateway
 scripts/purge-personal-data.ts  the scheduled retention sweep
 scripts/mirror-media.ts   image mirroring — gated on legal clearance, see Images
+scripts/backup-db.ts      a backup that is restored before it is kept
 test/                     unit suites; test/e2e/ over HTTP; fixtures in test/fixtures/
 .github/workflows/ci.yml  CI: checks on every push, the Docker image on the default branch
 ```

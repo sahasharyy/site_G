@@ -122,6 +122,18 @@ jobs:
       - name: Indexing policy
         run: npm run check:indexing
 
+      # The whole backup loop against the database the tests just used:
+      # dump, restore into a scratch database, compare every table. A backup
+      # script that only ever runs on the production server is first tested
+      # on the day it is needed.
+      - name: Backup and restore
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/backups
+        run: |
+          command -v pg_restore || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+          pg_dump --version
+          npm run backup:db
+
       # Reports rather than fixes: npm audit fix has twice proposed downgrading
       # Prisma to 6.x, which would undo the schema and the driver adapter.
       - name: Dependency audit

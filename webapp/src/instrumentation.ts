@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /**
  * Startup checks (D1).
  *
@@ -43,4 +45,30 @@ export async function register() {
     // runs under Node, where exiting is exactly what should happen.
     (globalThis as unknown as { process: { exit(code: number): never } }).process.exit(1);
   }
+
+  // Monitoring must not stop the shop from opening — but a DSN that is set and
+  // unreadable means errors silently go nowhere, so say so where it is seen.
+  if (process.env.SENTRY_DSN) {
+    const { parseDsn } = await import("./lib/observability/sentry");
+    if (!parseDsn(process.env.SENTRY_DSN)) {
+      console.error("\n[startup] SENTRY_DSN is set but is not a valid DSN — errors will not be reported.\n");
+    }
+  }
 }
+
+/**
+ * Every server error — page, route handler, server action, proxy — passes
+ * through here (E3). Reported to Sentry if `SENTRY_DSN` is set; a no-op if not.
+ * Next has already logged it either way.
+ */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { captureException } = await import("./lib/observability/sentry");
+  await captureException(error, {
+    path: request.path,
+    method: request.method,
+    routePath: context.routePath,
+    routeType: context.routeType,
+    digest: (error as { digest?: string } | null)?.digest,
+  });
+};

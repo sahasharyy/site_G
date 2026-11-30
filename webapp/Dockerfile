@@ -29,7 +29,12 @@ RUN npm run build
 #   docker compose run --rm migrate
 FROM builder AS migrator
 ENV NODE_ENV=production
-CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed"]
+# The reindex is part of bringing external state in line with the code. On a
+# fresh deployment there is no search index until something builds one, and
+# the catalogue page answered 500 until the first import — found the first
+# time CI ran the image against empty services. It also repairs a search
+# service that lost its data. Safe to repeat: built aside, swapped in.
+CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed && npm run reindex"]
 
 # ── runner ────────────────────────────────────────────────────────────────────
 FROM node:22-bookworm-slim AS runner

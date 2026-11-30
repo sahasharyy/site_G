@@ -228,8 +228,8 @@ jobs:
       - name: Run the image
         run: |
           set -x
-          # Migrations and seed, as `docker compose run --rm migrate` does.
-          docker run --rm --network host -e DATABASE_URL geberit-migrator:ci
+          # Migrations, seed and search index, as `docker compose run --rm migrate` does.
+          docker run --rm --network host -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY geberit-migrator:ci
 
           # The runtime directory is writable by the user the image runs as.
           docker run --rm --entrypoint sh geberit-web:ci -c 'id && touch /app/var/probe && echo "/app/var is writable"'
@@ -250,7 +250,7 @@ jobs:
             curl -fsS -o /dev/null http://127.0.0.1:3000/uk && break
             sleep 1
           done
-          for path in /uk /uk/catalog /en /admin/login /robots.txt /sitemap/uk.xml; do
+          for path in /uk /uk/catalog "/uk/catalog?q=sigma" /en/catalog /admin/login /robots.txt /sitemap/uk.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$path")
             echo "$code $path"
             [ "$code" = 200 ] || { docker logs web; exit 1; }

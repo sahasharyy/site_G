@@ -491,6 +491,10 @@ Compose brings up four services: `db` (PostgreSQL 16), `search` (Meilisearch), `
 > answer 200, `/app/var` is writable, the container refuses to start without
 > `ADMIN_SESSION_SECRET`, and no `.eml`, `.csv`, `.env` or test file is inside.
 >
+> Running it in CI then found a fourth: on a fresh deployment, with no import
+> yet, there was no search index at all and `/uk/catalog` answered 500. The
+> migrator now builds the index (see below).
+>
 > Three faults were found on the way, by running the standalone bundle as
 > uid 1001 in a root-owned `/app` before CI could: the server could not create
 > `/app/var` (every import upload failed with `EACCES`); the build's file
@@ -509,8 +513,10 @@ How it works:
   `npm install` at runtime. It runs as a non-root `nextjs` user.
 - **Migrations run in a separate `migrator` image**, not in the runtime one. The Prisma CLI and
   its engines weigh ~250 MB and are not shipped to production. Apply schema changes with
-  `docker compose run --rm migrate`, which runs `prisma migrate deploy` followed by the
-  (idempotent) seed.
+  `docker compose run --rm migrate`, which runs `prisma migrate deploy`, the (idempotent)
+  seed, and a reindex — so a fresh deployment has a search index before the first import
+  (without one the catalogue answered 500), and a search service that lost its data is
+  repaired by the same command.
 - **State lives in PostgreSQL** (`geberit-db` volume) and Meilisearch (`geberit-search`),
   both persisting across restarts and image upgrades.
 - The entrypoint fails fast if `DATABASE_URL` is unset and waits (up to 60 s) for the database

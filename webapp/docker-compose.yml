@@ -61,8 +61,13 @@ services:
       # No default. A default here is a password published in the repository,
       # which D1 removed from the code; the seed creates no account without it.
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # The migrator also (re)builds the search index from the database.
+      MEILI_HOST: http://search:7700
+      MEILI_API_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
     depends_on:
       db:
+        condition: service_healthy
+      search:
         condition: service_healthy
     restart: "no"
 

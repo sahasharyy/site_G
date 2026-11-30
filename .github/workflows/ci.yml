@@ -225,6 +225,15 @@ jobs:
           tags: geberit-migrator:ci
           cache-from: type=gha
 
+      - name: Build the backup image
+        uses: docker/build-push-action@v6
+        with:
+          context: webapp
+          target: backup
+          load: true
+          tags: geberit-backup:ci
+          cache-from: type=gha
+
       - name: Run the image
         run: |
           set -x
@@ -269,6 +278,29 @@ jobs:
 
           # The container's own health check, as compose runs it.
           docker exec web node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+      # The backup image does the whole loop against the database the app just
+      # used: dump, test-restore, encrypt to a public key, send to object
+      # storage (a stand-in here) — and the copy that arrives decrypts to a
+      # real dump with the private key, using the same image.
+      - name: Back up off the server, and read it back
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/keys" "$RUNNER_TEMP/store"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/keys/private.pem"
+          openssl pkey -in "$RUNNER_TEMP/keys/private.pem" -pubout -out "$RUNNER_TEMP/keys/public.pem"
+          node webapp/test/helpers/fake-s3.mjs "$RUNNER_TEMP/store" 9000 &
+          sleep 1
+          docker run --rm --network host -e DATABASE_URL \
+            -e BACKUP_S3_ENDPOINT=http://127.0.0.1:9000 -e BACKUP_S3_BUCKET=backups -e BACKUP_S3_FORCE_PATH_STYLE=1 \
+            -e BACKUP_S3_ACCESS_KEY_ID=ci -e BACKUP_S3_SECRET_ACCESS_KEY=ci-not-a-secret \
+            -e BACKUP_PUBLIC_KEY_FILE=/keys/public.pem -v "$RUNNER_TEMP/keys:/keys:ro" \
+            geberit-backup:ci
+          enc=$(ls "$RUNNER_TEMP/store/backups/"*.dump.enc)
+          # Checked inside the container: the restored file is root's, mode 0600.
+          docker run --rm -v "$RUNNER_TEMP/keys:/keys:ro" -v "$RUNNER_TEMP/store:/store" geberit-backup:ci \
+            sh -c "npm run -s backup:decrypt -- /keys/private.pem /store/backups/$(basename "$enc") /store/restored.dump \
+              && head -c 5 /store/restored.dump | grep -q PGDMP && echo 'the copy off the server decrypts to a PostgreSQL archive'"
 
       - name: Log in to the registry
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)

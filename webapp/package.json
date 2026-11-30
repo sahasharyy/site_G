@@ -19,7 +19,10 @@
     "mirror:media": "tsx --env-file-if-exists=.env scripts/mirror-media.ts",
     "backup:db": "tsx --env-file-if-exists=.env scripts/backup-db.ts",
     "check:bundle": "tsx scripts/check-bundle.ts",
-    "meili:key": "tsx --env-file-if-exists=.env scripts/meili-key.ts"
+    "meili:key": "tsx --env-file-if-exists=.env scripts/meili-key.ts",
+    "backup:keygen": "tsx scripts/backup-keygen.ts",
+    "backup:decrypt": "tsx scripts/backup-decrypt.ts",
+    "db:readonly-role": "tsx --env-file-if-exists=.env scripts/db-readonly-role.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",

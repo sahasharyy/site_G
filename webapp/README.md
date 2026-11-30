@@ -38,7 +38,7 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 329 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 343 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
@@ -721,6 +721,66 @@ reported there too.
   `pg_restore --no-owner --no-privileges --dbname=<empty database> <file>`.
 
 CI runs the whole loop on every push (step 9 above).
+
+### Off the server, encrypted
+
+A backup on the database's own disk does not survive that disk. With
+`BACKUP_S3_*` set, every verified dump is also **encrypted and sent to
+object storage at another provider** (R2, B2, S3, MinIO):
+
+- **Encrypted to the owner's public key** (RSA-4096 sealing a fresh
+  AES-256-GCM key per dump). The server holds only the public key: a
+  compromised server can make new backups but cannot read old ones.
+  `npm run backup:keygen -- <dir>` makes the pair — `backup-public.pem` goes
+  on the server, `backup-private.pem` stays **with the owner, off the
+  server**: it is the only way to read a backup, and losing it loses them all.
+- **Never unencrypted:** with a store configured and no readable key, the run
+  fails before dumping anything.
+- **Write-only credentials.** Delivery is proven without reading back: the
+  store's ETag must equal the MD5 of the bytes sent (and the upload carries
+  Content-MD5, so damaged bytes are refused). Give the key PUT and nothing
+  else, and let the **bucket's lifecycle rule** delete copies after 30 days —
+  then a compromised server cannot delete the backups.
+- **Daily**, from cron or a systemd timer:
+  `docker compose run --rm backup` (or `npm run backup:db` outside Docker).
+  The `backup` image carries the PostgreSQL 16 client.
+- **Restoring:**
+  `npm run backup:decrypt -- backup-private.pem geberit-….dump.enc out.dump`, then
+  `pg_restore --no-owner --no-privileges --dbname=<empty database> out.dump`.
+  A damaged file or the wrong key is refused in so many words. **Rehearse it
+  once a quarter** with a real copy: CI proves the mechanism on every push
+  (dump → encrypt → a stand-in store → decrypt → a PostgreSQL archive), only a
+  drill proves the keys and accounts are where they should be.
+
+### Read-only access for the administrator
+
+The administrator may query the database directly — to read. Changes go
+through the panel, which validates them, keeps the search index in step and
+journals who looked at customers' personal data; direct SQL does none of that.
+
+```bash
+npm run db:readonly-role                 # creates geberit_readonly, prints its password once
+npm run db:readonly-role -- --rotate     # new password
+npm run db:readonly-role -- --drop       # remove it
+```
+
+The role reads every table **except** customers' personal columns (the same
+`PERSONAL_FIELDS` the retention rule erases — name the columns you want;
+`SELECT *` on requests is refused), admin sessions, password hashes and the
+IPs in the access journal. It cannot write; queries stop after 30 s; at most
+three connections. Re-run it after a migration to cover new tables (a new
+table with personal data must first be added to `src/lib/ops/readonly-role.ts`).
+
+**Connecting:** the database port is never opened to the network. Use an SSH
+tunnel, then point DBeaver, pgAdmin or psql at the local end:
+
+```bash
+ssh -N -L 5433:127.0.0.1:5432 you@the-server
+# host 127.0.0.1, port 5433, database geberit, user geberit_readonly
+```
+
+In Docker the script runs in the migrator image:
+`docker compose run --rm migrate npm run db:readonly-role`.
 
 ## What exists today
 

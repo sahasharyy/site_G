@@ -36,6 +36,20 @@ ENV NODE_ENV=production
 # service that lost its data. Safe to repeat: built aside, swapped in.
 CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed && npm run reindex"]
 
+# ── backup ────────────────────────────────────────────────────────────────────
+# One-shot image for `npm run backup:db`: dump, test-restore, encrypt, send off
+# the server. Debian bookworm ships the PostgreSQL 15 client, which cannot dump
+# a 16 server, so the 16 client comes from the PostgreSQL project's own apt
+# repository (the security review's version check refuses a mismatch anyway).
+#   docker compose run --rm backup
+FROM builder AS backup
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-common curl gnupg \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production PG_BIN_DIR=/usr/lib/postgresql/16/bin BACKUP_DIR=/app/var/backups
+CMD ["npm", "run", "backup:db"]
+
 # ── runner ────────────────────────────────────────────────────────────────────
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app

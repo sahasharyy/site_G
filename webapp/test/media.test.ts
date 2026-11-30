@@ -252,7 +252,8 @@ describe("SigV4 against AWS's published S3 examples", () => {
     service: "s3",
     now: new Date("2013-05-24T00:00:00Z"),
   };
-  const cases = [
+  type Case = { name: string; method: string; url: string; headers: Record<string, string>; payload: string; sig: string };
+  const cases: Case[] = [
     { name: "GET object with a Range header", method: "GET", url: "https://examplebucket.s3.amazonaws.com/test.txt",
       headers: { range: "bytes=0-9" }, payload: "",
       sig: "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41" },

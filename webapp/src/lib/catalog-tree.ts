@@ -17,8 +17,20 @@ export interface CategoryNode {
   nameUk: string;
   level: number;
   children: CategoryNode[];
-  /** Published positions in this category and everything under it. */
+  /** Published goods (not spare parts) in this category and everything under it. */
+  goods: number;
+  /** Published spare parts in this category and everything under it. */
+  spare: number;
+  /**
+   * What the category's own page lists by default, and so the number its link
+   * shows: its goods — or, in a category holding only spare parts, its parts.
+   *
+   * Goods and spare parts do not mix in a listing (contract §4), and a menu
+   * that said "Запчастини 4" over a page listing none was the QA finding.
+   */
   count: number;
+  /** Nothing but spare parts beneath it: its page lists those. */
+  spareOnly: boolean;
 }
 
 /**
@@ -33,7 +45,7 @@ export async function categoryTree(locale: Locale = "uk"): Promise<CategoryNode[
   const [categories, counts, translations] = await Promise.all([
     prisma.category.findMany({ orderBy: [{ level: "asc" }, { order: "asc" }, { nameUk: "asc" }] }),
     prisma.product.groupBy({
-      by: ["categoryId"],
+      by: ["categoryId", "isSparePart"],
       where: { isPublished: true, categoryId: { not: null } },
       _count: { _all: true },
     }),
@@ -50,7 +62,13 @@ export async function categoryTree(locale: Locale = "uk"): Promise<CategoryNode[
   const nameOf = (id: string, nameUk: string) =>
     pickTranslation({ uk: nameUk, en: translated.get(id), ru: translated.get(id) }, locale);
 
-  const direct = new Map(counts.map((c) => [c.categoryId, c._count._all]));
+  const direct = new Map<string, { goods: number; spare: number }>();
+  for (const c of counts) {
+    const entry = direct.get(c.categoryId!) ?? { goods: 0, spare: 0 };
+    if (c.isSparePart) entry.spare += c._count._all;
+    else entry.goods += c._count._all;
+    direct.set(c.categoryId!, entry);
+  }
   const nodes = new Map<string, CategoryNode>(
     categories.map((c) => [
       c.id,
@@ -61,7 +79,10 @@ export async function categoryTree(locale: Locale = "uk"): Promise<CategoryNode[
         nameUk: nameOf(c.id, c.nameUk),
         level: c.level,
         children: [],
-        count: direct.get(c.id) ?? 0,
+        goods: direct.get(c.id)?.goods ?? 0,
+        spare: direct.get(c.id)?.spare ?? 0,
+        count: 0,
+        spareOnly: false,
       },
     ])
   );
@@ -73,14 +94,30 @@ export async function categoryTree(locale: Locale = "uk"): Promise<CategoryNode[
     else roots.push(node);
   }
 
-  // Roll child counts up, so a parent shows what is reachable beneath it.
-  const roll = (n: CategoryNode): number => {
-    n.count += n.children.reduce((a, c) => a + roll(c), 0);
-    return n.count;
-  };
-  roots.forEach(roll);
-
+  roots.forEach(rollUp);
   return roots;
+}
+
+/**
+ * Roll counts up the tree, so a parent shows what is reachable beneath it, and
+ * settle what each category's page lists. Mutates the nodes; pure otherwise.
+ */
+export function rollUp(n: CategoryNode): void {
+  n.children.forEach(rollUp);
+  n.goods += n.children.reduce((a, c) => a + c.goods, 0);
+  n.spare += n.children.reduce((a, c) => a + c.spare, 0);
+  n.spareOnly = n.goods === 0 && n.spare > 0;
+  n.count = n.spareOnly ? n.spare : n.goods;
+}
+
+/** A node anywhere in the tree, by id. */
+export function findCategoryNode(tree: CategoryNode[], id: string): CategoryNode | null {
+  for (const node of tree) {
+    if (node.id === id) return node;
+    const found = findCategoryNode(node.children, id);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** One category by slug, with its ancestors nearest-last for a breadcrumb. */

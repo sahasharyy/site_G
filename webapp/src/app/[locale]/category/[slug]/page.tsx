@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { getEurRate } from "@/lib/settings";
 import { searchClient, parseCatalogState, toSearchQuery, searchProducts } from "@/lib/search";
 import type { RawSearchParams } from "@/lib/search";
-import { categoryBySlug, categoryTree } from "@/lib/catalog-tree";
+import { categoryBySlug, categoryTree, findCategoryNode } from "@/lib/catalog-tree";
 import { CatalogResults, CategoryNav, Breadcrumb } from "@/components/catalog-view";
 import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
@@ -67,15 +67,24 @@ export default async function CategoryPage(props: {
   const state = parseCatalogState(rawParams);
   const basePath = localePath(l, `category/${category.slug}`);
 
-  const [outcome, rate, tree] = await Promise.all([
+  const tree = await categoryTree(l);
+  // A category of spare parts lists its spare parts. Goods and parts still do
+  // not mix (contract §4) — but filtering a parts category down to "goods only"
+  // listed nothing under a menu entry that promised four (QA H3).
+  const spareOnly = findCategoryNode(tree, category.id)?.spareOnly ?? false;
+
+  const [outcome, rate] = await Promise.all([
     searchProducts(
       searchClient(),
       // Everything under this category, not only positions filed exactly at it:
       // a parent category that listed nothing would be a dead end in the menu.
-      toSearchQuery(state, PER_PAGE, { categoryPath: undefined, categoryPathPrefix: category.path })
+      toSearchQuery(state, PER_PAGE, {
+        categoryPath: undefined,
+        categoryPathPrefix: category.path,
+        ...(spareOnly ? { spareParts: true } : {}),
+      })
     ),
     getEurRate(prisma),
-    categoryTree(l),
   ]);
 
   return (

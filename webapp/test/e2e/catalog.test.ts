@@ -158,3 +158,28 @@ describe("no client-side filtering", () => {
     assert.ok(!/CatalogProvider/.test(h), "a catalogue context leaked into the client bundle");
   });
 });
+
+describe("the category menu promises what the category page lists (QA H3)", () => {
+  test("every category's count equals the number its page finds", async () => {
+    const menu = await html("/uk/catalog");
+    const entries = [...menu.matchAll(/href="\/uk\/category\/([^"]+)">[^<]*(?:<!-- -->)?\s*<span[^>]*>(\d+)<\/span>/g)].map(
+      (m) => ({ slug: m[1], count: Number(m[2]) })
+    );
+    assert.ok(entries.length >= 20, `expected the whole tree in the menu, got ${entries.length}`);
+    const wrong: string[] = [];
+    for (const { slug, count } of entries) {
+      const page = await html(`/uk/category/${slug}`);
+      const listed = found(page) ?? 0;
+      if (listed !== count) wrong.push(`${slug}: menu says ${count}, page finds ${listed}`);
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  test("the spare-parts category lists spare parts, and goods pages still do not", async () => {
+    const parts = await html("/uk/category/zapchastyny");
+    assert.ok((found(parts) ?? 0) > 0, "the spare-parts category listed nothing");
+    assert.ok(articles(parts).includes("242.997.00.1"), "a known spare part is missing");
+    const goods = await html("/uk/catalog");
+    assert.ok(!articles(goods).includes("242.997.00.1"), "a spare part leaked into the goods listing");
+  });
+});

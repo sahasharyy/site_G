@@ -42,6 +42,13 @@ ENV NODE_ENV=production \
 RUN groupadd --system --gid 1001 nodejs \
     && useradd --system --uid 1001 --gid nodejs nextjs
 
+# Runtime state — staged imports, local media, the dev mail inbox — lives in
+# /app/var. WORKDIR made /app as root and the COPYs below change ownership of
+# what they copy, not of /app, so without this the server could not create
+# the directory: every import upload failed with EACCES. Found by running the
+# standalone bundle as uid 1001 in a root-owned /app.
+RUN mkdir -p /app/var && chown nextjs:nodejs /app/var
+
 # Standalone bundle: minimal server.js plus only the traced node_modules.
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static

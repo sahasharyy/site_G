@@ -121,7 +121,9 @@ function stagedPath(id: string): string {
   // The id is generated here and never comes from a user, but a path is a path:
   // anything that is not a plain UUID is refused rather than joined.
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad staging id");
-  return join(stagingRoot(), `${id}.csv`);
+  // turbopackIgnore: otherwise the tracer reads `<something>/${id}.csv` as
+  // every .csv in the project and bundles the test fixtures.
+  return join(/*turbopackIgnore: true*/ stagingRoot(), `${id}.csv`);
 }
 
 /** Write an uploaded file to the staging area and return its handle. */
@@ -144,8 +146,8 @@ export async function readStaged(id: string): Promise<{ meta: StagedFile; bytes:
   try {
     const path = stagedPath(id);
     const [bytes, metaRaw] = await Promise.all([
-      readFile(path),
-      readFile(`${path}.meta.json`, "utf8"),
+      readFile(/*turbopackIgnore: true*/ path),
+      readFile(/*turbopackIgnore: true*/ `${path}.meta.json`, "utf8"),
     ]);
     const meta = JSON.parse(metaRaw) as { kind: string; fileName: string };
     if (!isImportKind(meta.kind)) return null;

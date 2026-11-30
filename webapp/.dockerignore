@@ -5,6 +5,10 @@ npm-debug.log*
 # Local state — never bake secrets into an image
 .env
 .env.local
+# …nor runtime data: the dev mail inbox holds customer requests, staged
+# imports hold price lists. Tests are not needed to build.
+var
+test
 
 # Generated at build time by `prisma generate`
 src/generated

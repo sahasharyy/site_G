@@ -70,7 +70,7 @@ export class LocalMediaStorage implements MediaStorage {
 
   async read(key: string): Promise<Buffer> {
     assertSafeKey(key);
-    return readFile(join(this.root, key));
+    return readFile(join(/*turbopackIgnore: true*/ this.root, key));
   }
 
   url(key: string): string {

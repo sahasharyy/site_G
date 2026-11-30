@@ -6,6 +6,14 @@ if [ -z "$DATABASE_URL" ]; then
   exit 1
 fi
 
+# There is no default secret (D1): the application refuses to start without
+# one. Refusing here says so before Node starts, in one line.
+if [ -z "$ADMIN_SESSION_SECRET" ]; then
+  echo "! ADMIN_SESSION_SECRET is not set — the application will not start without it." >&2
+  echo "! Generate one: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"" >&2
+  exit 1
+fi
+
 # Wait for PostgreSQL to accept connections. The schema itself is applied by the
 # separate `migrate` service (see docker-compose.yml); this only avoids a crash
 # loop when the database container is still starting up.
@@ -28,9 +36,5 @@ const deadline = Date.now() + 60000;
 })();
 '
 
-if [ -z "$ADMIN_SESSION_SECRET" ]; then
-  echo "! ADMIN_SESSION_SECRET is not set — admin sessions use an insecure default." >&2
-  echo "! Set it before exposing this container." >&2
-fi
 
 exec "$@"

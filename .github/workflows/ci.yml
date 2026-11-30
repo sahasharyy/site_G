@@ -116,6 +116,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The file tracer decides what ships in the image, and once shipped the
+      # dev mail inbox and every CSV in the repository with a clean build log.
+      - name: Bundle contents
+        run: npm run check:bundle
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -151,11 +156,48 @@ jobs:
 
   image:
     name: Docker image
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: check
     permissions:
       contents: read
       packages: write
+
+    # The image is not only built but run: against a real database and search
+    # index, as the non-root user it ships with. Building proves the Dockerfile
+    # compiles; it took running the bundle as that user to find that it could
+    # not write its own runtime directory.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: geberit
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      search:
+        image: getmeili/meilisearch:v1.22
+        env:
+          MEILI_MASTER_KEY: ci-master-key-not-a-secret
+          MEILI_NO_ANALYTICS: "true"
+        ports: ["7700:7700"]
+        options: >-
+          --health-cmd "curl -fsS http://localhost:7700/health || exit 1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/geberit
+      MEILI_HOST: http://127.0.0.1:7700
+      MEILI_API_KEY: ci-master-key-not-a-secret
+      ADMIN_SESSION_SECRET: ci-only-session-secret-0123456789abcdef
+      SITE_URL: http://127.0.0.1:3000
+
     steps:
       - uses: actions/checkout@v5
 
@@ -165,9 +207,57 @@ jobs:
       - name: Image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-      # Published only from the default branch. A pull request still builds
-      # the image, so a Dockerfile that stops working fails the pull request
-      # rather than the release.
+      - name: Build the runtime image
+        uses: docker/build-push-action@v6
+        with:
+          context: webapp
+          load: true
+          tags: geberit-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build the migrator image
+        uses: docker/build-push-action@v6
+        with:
+          context: webapp
+          target: migrator
+          load: true
+          tags: geberit-migrator:ci
+          cache-from: type=gha
+
+      - name: Run the image
+        run: |
+          set -x
+          # Migrations and seed, as `docker compose run --rm migrate` does.
+          docker run --rm --network host -e DATABASE_URL geberit-migrator:ci
+
+          # The runtime directory is writable by the user the image runs as.
+          docker run --rm --entrypoint sh geberit-web:ci -c 'id && touch /app/var/probe && echo "/app/var is writable"'
+
+          # No secret, no start — refused by the entrypoint, non-zero.
+          if docker run --rm --network host -e DATABASE_URL geberit-web:ci; then
+            echo "the container started without ADMIN_SESSION_SECRET"; exit 1
+          fi
+
+          # Nothing from var/, test/ or .env made it into the image.
+          docker run --rm --entrypoint sh geberit-web:ci -c \
+            'found=$(find /app -path /app/node_modules -prune -o \( -name "*.eml" -o -name "*.csv" -o -name ".env*" -o -path "/app/test" \) -print); [ -z "$found" ] || { echo "$found"; exit 1; }'
+
+          docker run -d --name web --network host \
+            -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY -e ADMIN_SESSION_SECRET -e SITE_URL \
+            geberit-web:ci
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3000/uk && break
+            sleep 1
+          done
+          for path in /uk /uk/catalog /en /admin/login /robots.txt /sitemap/uk.xml; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$path")
+            echo "$code $path"
+            [ "$code" = 200 ] || { docker logs web; exit 1; }
+          done
+          # The container's own health check, as compose runs it.
+          docker exec web node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
       - name: Log in to the registry
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: docker/login-action@v3
@@ -176,13 +266,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build
+      # Published only from the default branch, from the cache the build
+      # above just filled.
+      - name: Publish
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: docker/build-push-action@v6
         with:
           context: webapp
-          push: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+          push: true
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
           cache-from: type=gha
-          cache-to: type=gha,mode=max

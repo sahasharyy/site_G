@@ -48,10 +48,13 @@ export class DevInboxMailer implements Mailer {
   constructor(private readonly dir: string = DEV_INBOX_DIR) {}
 
   async send(message: Message): Promise<SendResult> {
-    await mkdir(this.dir, { recursive: true });
+    // turbopackIgnore: without it the build's file tracer reads this as "the
+    // contents of var/dev-inbox" and copies every message in it into the
+    // server bundle — and from there into the Docker image.
+    await mkdir(/*turbopackIgnore: true*/ this.dir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const safeTo = message.to.replace(/[^a-zA-Z0-9@._-]/g, "_");
-    const path = join(this.dir, `${stamp}-${safeTo}.eml`);
+    const path = join(/*turbopackIgnore: true*/ this.dir, `${stamp}-${safeTo}.eml`);
 
     const eml = [
       `From: ${fromAddress()}`,

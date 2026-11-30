@@ -485,9 +485,19 @@ Compose brings up four services: `db` (PostgreSQL 16), `search` (Meilisearch), `
 (one-shot) and `web`. `web` waits for `db` and `search` to pass their health checks and for
 `migrate` to exit successfully.
 
-> The image is built by the `image` job in CI on every push, and passes there.
-> It has not been *run* as a container anywhere yet — there is no Docker daemon
-> in the environment this was written in. What *was* checked locally is the builder's `npm run build` with
+> The image is built **and run** by the `image` job in CI on every push:
+> migrations and seed through the migrator image, then the runtime image
+> against a real database and search index, as its non-root user — pages
+> answer 200, `/app/var` is writable, the container refuses to start without
+> `ADMIN_SESSION_SECRET`, and no `.eml`, `.csv`, `.env` or test file is inside.
+>
+> Three faults were found on the way, by running the standalone bundle as
+> uid 1001 in a root-owned `/app` before CI could: the server could not create
+> `/app/var` (every import upload failed with `EACCES`); the build's file
+> tracer had packed the dev mail inbox and every CSV in the repository into the
+> bundle (`npm run check:bundle` now fails on that); and `docker-compose.yml`
+> gave `ADMIN_PASSWORD` a default — a published password, which D1 removed
+> from the code. It has none now: set it, or the seed creates no account. What *was* checked locally is the builder's `npm run build` with
 > no environment at all, as the Docker builder runs it: that exposed a database
 > client created on import, which made the image unbuildable, and is fixed
 > (`src/lib/db.ts`, `test/db.test.ts`).
@@ -505,8 +515,11 @@ How it works:
   both persisting across restarts and image upgrades.
 - The entrypoint fails fast if `DATABASE_URL` is unset and waits (up to 60 s) for the database
   to accept connections, so the container does not crash-loop while `db` is starting.
-- Set `ADMIN_SESSION_SECRET` (the entrypoint warns if it is missing) and `SITE_URL` for correct
-  canonical/OG URLs. `ADMIN_USERNAME`/`ADMIN_PASSWORD` seed the first owner account.
+- Set `ADMIN_SESSION_SECRET` (the entrypoint refuses to start without it) and `SITE_URL` for
+  correct canonical/OG URLs. `ADMIN_USERNAME`/`ADMIN_PASSWORD` seed the first owner account;
+  there is no default password, and the value in `.env.example` is for local use only.
+- **Runtime state** — staged imports, and local media when S3 is not configured — lives in
+  `/app/var`, on the `geberit-var` volume, owned by the image's non-root user.
 
 ## Continuous integration
 
@@ -522,15 +535,18 @@ imports are properties of those systems):
 3. ESLint, then `tsc --noEmit`
 4. unit tests (`npm test`) — each database-backed suite creates and drops its own database
 5. the test catalogue loaded through the real import gateway (`load:fixtures`), then `reindex`
-6. `npm run build`, then the server started on it
+6. `npm run build`; `check:bundle` — nothing from `var/`, `test/` or data files in the bundle;
+   then the server started on it
 7. end-to-end tests (`npm run test:e2e`) — Playwright with JavaScript off
 8. `check:indexing` — robots and canonical on every URL vs. the policy table
 9. `backup:db` — dump, restore into a scratch database, compare (see *Monitoring and backups*)
 10. `npm audit --audit-level=high` — reports, never fixes (see *Dependencies*)
 
-**`image`** — builds the Docker image once `check` passes. A pull request builds
-it and throws it away, so a Dockerfile that stops working fails the pull
-request rather than the release. Only the default branch **pushes**, to
+**`image`** — once `check` passes, builds the Docker image **and runs it**: the
+migrator against a fresh PostgreSQL, then the runtime image as its non-root
+user, checked page by page (see *Docker*). A pull request builds and runs it
+and throws it away, so a Dockerfile that stops working fails the pull request
+rather than the release. Only the default branch **pushes**, to
 `ghcr.io/<owner>/<repo>` (lowercased — registry names must be), tagged with the commit SHA and `latest`.
 
 **Secrets.** None to configure. The registry login uses the workflow's own
@@ -735,6 +751,7 @@ scripts/load-fixtures.ts  the test catalogue, through the import gateway
 scripts/purge-personal-data.ts  the scheduled retention sweep
 scripts/mirror-media.ts   image mirroring — gated on legal clearance, see Images
 scripts/backup-db.ts      a backup that is restored before it is kept
+scripts/check-bundle.ts   what the build packed into the server bundle
 test/                     unit suites; test/e2e/ over HTTP; fixtures in test/fixtures/
 .github/workflows/ci.yml  CI: checks on every push, the Docker image on the default branch
 ```

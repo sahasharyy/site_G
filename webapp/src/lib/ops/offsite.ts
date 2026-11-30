@@ -76,7 +76,14 @@ export async function uploadOffsite(
     secretAccessKey: c.secretAccessKey,
     now: new Date(),
   });
-  const res = await fetchImpl(url, { method: "PUT", headers, body: new Uint8Array(body) });
+  let res: Response;
+  try {
+    res = await fetchImpl(url, { method: "PUT", headers, body: new Uint8Array(body) });
+  } catch (error) {
+    // fetch says only "fetch failed"; the reason is in the cause.
+    const cause = (error as { cause?: { code?: string; message?: string } }).cause;
+    throw new Error(`Upload of ${key} to ${url.host} failed: ${cause?.code ?? cause?.message ?? (error as Error).message}`);
+  }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     throw new Error(`Upload of ${key} failed: ${res.status} ${detail.slice(0, 300)}`);

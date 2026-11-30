@@ -306,6 +306,62 @@ describe("a request reaches the manager", () => {
     const again = await get("/uk/request", jar);
     assert.ok(!again.includes("Перевірте значення"), "the error persisted past one render");
   });
+
+  // QA H2: the values used to ride in the cookie, which a browser drops over
+  // ~4 KB. A comment of 1 500 Ukrainian characters — 2 000 are allowed — plus
+  // one typo elsewhere came back as an empty form.
+  test("a long comment and one mistake: everything comes back, and none of it rides in the cookie", async () => {
+    const jar = new Jar();
+    const slug = await firstProductSlug();
+    const productHtml = await get(`/uk/product/${slug}`, jar);
+    const article = productHtml.match(/name="article" value="([^"]+)"/)![1];
+    await post(`/uk/product/${slug}`, jar, { [actionId(productHtml)]: "", article, locale: "uk", next: "/uk/cart", qty: "1" });
+
+    const comment = "Потрібна консультація щодо монтажу. ".repeat(52).slice(0, 1900);
+    const formHtml = await get("/uk/request", jar);
+    const res = await post(
+      "/uk/request",
+      jar,
+      {
+        [actionId(formHtml)]: "",
+        locale: "uk",
+        name: "Олександра Коваленко-Шевчук",
+        phone: "067-12",
+        ship: "COURIER",
+        city: "Івано-Франківськ",
+        address: "вул. Незалежності, 1, кв. 2",
+        comment,
+      },
+      { "x-forwarded-for": `10.2.0.${Math.floor(Math.random() * 200) + 1}` }
+    );
+    assert.equal(res.status, 303);
+
+    const flash = jar.get("request_flash") ?? "";
+    assert.ok(flash.length > 0 && flash.length < 600, `the flash cookie should be small, got ${flash.length} chars`);
+    assert.ok(!Buffer.from(decodeURIComponent(flash), "base64").toString("utf8").includes("Олександра"), "personal data in the cookie");
+
+    const back = await get("/uk/request", jar);
+    assert.match(back, /Перевірте значення/);
+    assert.ok(back.includes('value="Олександра Коваленко-Шевчук"'), "the name was lost");
+    assert.ok(back.includes('value="Івано-Франківськ"'), "the city was lost");
+    assert.ok(back.includes(comment.slice(0, 200)), "the comment was lost");
+    assert.ok(back.includes(comment.slice(-100)), "the comment came back cut short");
+  });
+
+  test("the fields carry the server's limits, and delivery fields say which method needs them", async () => {
+    const jar = new Jar();
+    const slug = await firstProductSlug();
+    const productHtml = await get(`/uk/product/${slug}`, jar);
+    const article = productHtml.match(/name="article" value="([^"]+)"/)![1];
+    await post(`/uk/product/${slug}`, jar, { [actionId(productHtml)]: "", article, locale: "uk", next: "/uk/cart", qty: "1" });
+    const html = await get("/uk/request", jar);
+    assert.match(html, /<textarea[^>]*maxLength="2000"[^>]*name="comment"|<textarea[^>]*name="comment"[^>]*maxLength="2000"/);
+    assert.match(html, /name="name"[^>]*maxLength="120"|maxLength="120"[^>]*name="name"/);
+    // QA M4: these were labelled "optional" and then refused when empty.
+    assert.match(html, /Відділення[\s\S]{0,200}для Нової Пошти/);
+    assert.match(html, /Адреса[\s\S]{0,200}для кур&#x27;єра|Адреса[\s\S]{0,200}для кур'єра/);
+    assert.doesNotMatch(html, /Місто[\s\S]{0,120}необов/);
+  });
 });
 
 describe("the form is not a spam relay", () => {

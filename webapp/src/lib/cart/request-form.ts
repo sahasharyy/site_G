@@ -38,7 +38,8 @@ export interface Validated {
   errors: FieldErrors;
 }
 
-const MAX = {
+/** Field length limits — the server's rule, and the form's `maxlength`. */
+export const FIELD_MAX = {
   name: 120,
   phone: 32,
   email: 160,
@@ -49,6 +50,7 @@ const MAX = {
   address: 300,
   comment: 2000,
 } as const;
+const MAX = FIELD_MAX;
 
 function str(form: FormData, key: string): string {
   const v = form.get(key);

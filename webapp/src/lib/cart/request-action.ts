@@ -43,7 +43,10 @@ function echo(form: FormData): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of ECHOED) {
     const v = form.get(key);
-    if (typeof v === "string" && v !== "") out[key] = v;
+    // Capped: these wait in server memory for a minute, and a hostile post can
+    // be far longer than any field allows. Generous enough to hand back
+    // everything a person typed, including a too-long comment to shorten.
+    if (typeof v === "string" && v !== "") out[key] = v.slice(0, 8_000);
   }
   return out;
 }

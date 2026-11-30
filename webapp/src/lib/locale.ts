@@ -141,6 +141,10 @@ export interface Dictionary {
   requestComment: string;
   requestSubmit: string;
   requestOptional: string;
+  /** Delivery fields: which method needs each one (they are all on the page at once). */
+  requestForDelivery: string;
+  requestForNp: string;
+  requestForCourier: string;
   requestSent: string;
   requestSentBody: string;
   requestNumberLabel: string;
@@ -229,6 +233,9 @@ const uk: Dictionary = {
   requestComment: "Коментар",
   requestSubmit: "Надіслати заявку",
   requestOptional: "необов'язково",
+  requestForDelivery: "для Нової Пошти і кур'єра",
+  requestForNp: "для Нової Пошти",
+  requestForCourier: "для кур'єра",
   requestSent: "Заявку прийнято",
   requestSentBody: "Менеджер зв'яжеться з вами найближчим часом.",
   requestNumberLabel: "Номер заявки",
@@ -318,6 +325,9 @@ const en: Dictionary = {
   requestComment: "Comment",
   requestSubmit: "Send the request",
   requestOptional: "optional",
+  requestForDelivery: "for Nova Poshta and courier",
+  requestForNp: "for Nova Poshta",
+  requestForCourier: "for courier delivery",
   requestSent: "Request received",
   requestSentBody: "A manager will be in touch shortly.",
   requestNumberLabel: "Request number",
@@ -407,6 +417,9 @@ const ru: Dictionary = {
   requestComment: "Комментарий",
   requestSubmit: "Отправить заявку",
   requestOptional: "необязательно",
+  requestForDelivery: "для Новой Почты и курьера",
+  requestForNp: "для Новой Почты",
+  requestForCourier: "для курьера",
   requestSent: "Заявка принята",
   requestSentBody: "Менеджер свяжется с вами в ближайшее время.",
   requestNumberLabel: "Номер заявки",

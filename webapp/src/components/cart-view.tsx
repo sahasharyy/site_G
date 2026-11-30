@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { dictionary, localePath, type Locale } from "@/lib/locale";
 import type { ResolvedCart } from "@/lib/cart/lines";
-import type { FieldErrors } from "@/lib/cart/request-form";
+import { FIELD_MAX, type FieldErrors } from "@/lib/cart/request-form";
 import { setQuantityAction, removeFromCartAction } from "@/lib/cart/actions";
 import { submitRequestAction } from "@/lib/cart/request-action";
 
@@ -176,6 +176,7 @@ function Field({
   required = false,
   hint,
   textarea = false,
+  note,
 }: {
   name: string;
   label: string;
@@ -186,10 +187,15 @@ function Field({
   required?: boolean;
   hint?: string;
   textarea?: boolean;
+  /** Shown instead of "(optional)" when a field is needed only sometimes. */
+  note?: string;
 }) {
   const t = dictionary(locale);
   const err = errorText((errors as Record<string, string | undefined>)[name], locale);
   const id = `f-${name}`;
+  // The browser stops typing at the server's limit, so "too long" is caught
+  // while typing — with or without JavaScript — rather than after a round trip.
+  const maxLength = (FIELD_MAX as Record<string, number>)[name];
   const describedBy = err ? `${id}-err` : hint ? `${id}-hint` : undefined;
 
   return (
@@ -199,7 +205,7 @@ function Field({
         {!required && (
           <span style={{ fontWeight: 400, color: "color-mix(in srgb, var(--color-text) 55%, transparent)" }}>
             {" "}
-            ({t.requestOptional})
+            ({note ?? t.requestOptional})
           </span>
         )}
       </span>
@@ -209,6 +215,7 @@ function Field({
           name={name}
           rows={4}
           required={required}
+          maxLength={maxLength}
           defaultValue={values[name] ?? ""}
           aria-invalid={err ? true : undefined}
           aria-describedby={describedBy}
@@ -220,6 +227,7 @@ function Field({
           name={name}
           type={type}
           required={required}
+          maxLength={maxLength}
           defaultValue={values[name] ?? ""}
           aria-invalid={err ? true : undefined}
           aria-describedby={describedBy}
@@ -323,9 +331,11 @@ export function RequestForm({
           </p>
         )}
 
-        <Field name="city" label={t.requestCity} locale={locale} errors={errors} values={values} />
-        <Field name="branch" label={t.requestBranch} locale={locale} errors={errors} values={values} />
-        <Field name="address" label={t.requestAddress} locale={locale} errors={errors} values={values} />
+        {/* Not "(optional)": each is required by some delivery methods. All
+            three are on the page whatever is chosen, so the note says which. */}
+        <Field name="city" label={t.requestCity} locale={locale} errors={errors} values={values} note={t.requestForDelivery} />
+        <Field name="branch" label={t.requestBranch} locale={locale} errors={errors} values={values} note={t.requestForNp} />
+        <Field name="address" label={t.requestAddress} locale={locale} errors={errors} values={values} note={t.requestForCourier} />
       </fieldset>
 
       <Field name="comment" label={t.requestComment} locale={locale} errors={errors} values={values} textarea />

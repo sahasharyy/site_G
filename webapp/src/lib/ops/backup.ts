@@ -68,18 +68,86 @@ function withDatabase(databaseUrl: string, database: string): string {
   return u.toString();
 }
 
-function run(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+/**
+ * `pg_dump` / `pg_restore`, from `PG_BIN_DIR` when set, else from PATH.
+ *
+ * PATH is not always the right answer: Debian's wrapper picks the *newest*
+ * client installed, and a machine can easily carry a newer client than the
+ * server it backs up.
+ */
+export function pgBinary(name: "pg_dump" | "pg_restore", dir = process.env.PG_BIN_DIR): string {
+  return dir ? join(dir, name) : name;
+}
+
+function run(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { env, stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
     let stderr = "";
+    child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
     child.on("error", (error) =>
       reject(new BackupError(`${command} could not be started (${error.message}). Is the PostgreSQL client installed?`))
     );
     child.on("close", (code) =>
-      code === 0 ? resolve() : reject(new BackupError(`${command} exited with ${code}: ${stderr.trim()}`))
+      code === 0 ? resolve(stdout) : reject(new BackupError(`${command} exited with ${code}: ${stderr.trim()}`))
     );
   });
+}
+
+/** `pg_dump (PostgreSQL) 16.15 (Ubuntu …)` → 16. */
+export function parseClientMajor(versionOutput: string): number | null {
+  const m = /\(PostgreSQL\) (\d+)/.exec(versionOutput);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * A dump made by a newer pg_dump can contain settings an older server does not
+ * know — pg_dump 17 writes `SET transaction_timeout`, which 16 rejects — so it
+ * will not restore there. Found by CI, whose runner carries a newer client
+ * than the PostgreSQL 16 it tests against. Refused up front, with the fix in
+ * the message, rather than reported afterwards as a corrupt dump.
+ */
+export function versionProblem(clientMajor: number | null, serverMajor: number): string | null {
+  if (clientMajor === null) return "Could not tell which version pg_dump is.";
+  // NaN compares false with everything, so an unreadable version would
+  // otherwise pass every check below — which is how this was first written.
+  if (!Number.isFinite(serverMajor)) return "Could not tell which version the server is.";
+  if (clientMajor > serverMajor) {
+    return (
+      `pg_dump is PostgreSQL ${clientMajor}, the server it must restore into is ${serverMajor}. ` +
+      `A dump from a newer pg_dump may not restore into an older server. ` +
+      `Install the ${serverMajor} client and point PG_BIN_DIR at it (e.g. /usr/lib/postgresql/${serverMajor}/bin).`
+    );
+  }
+  return null;
+}
+
+async function serverMajor(connectionString: string): Promise<number> {
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ v: string }>("SELECT current_setting('server_version_num') AS v");
+    return Math.floor(Number(rows[0].v) / 10000);
+  } finally {
+    await client.end();
+  }
+}
+
+/** pg_restore's own words for a file that ends too soon or is not a dump. */
+const DAMAGED = /end of file|could not read from input file|input file is too short|not appear to be a valid archive|corrupt/i;
+
+/**
+ * "Truncated or corrupt" only when pg_restore says so. Any other failure —
+ * a version mismatch, a missing extension, permissions — gets pg_restore's
+ * own words without that label: CI's first backup failure was a version
+ * mismatch reported as a corrupt file, which sends whoever reads it looking
+ * at the wrong thing.
+ */
+export function describeRestoreFailure(detail: string): string {
+  return DAMAGED.test(detail)
+    ? `The dump could not be restored — it is truncated or corrupt. (${detail})`
+    : `The dump could not be restored. (${detail})`;
 }
 
 /** Row count of every table in `public`, by name. */
@@ -107,7 +175,7 @@ export async function dumpDatabase(databaseUrl: string, file: string): Promise<T
     // The transaction holding the snapshot must stay open until pg_dump has
     // attached to it; it is committed after the dump finishes.
     await run(
-      "pg_dump",
+      pgBinary("pg_dump"),
       ["--format=custom", "--no-owner", "--no-privileges", `--snapshot=${rows[0].id}`, `--file=${file}`],
       libpqEnv(databaseUrl)
     );
@@ -151,13 +219,13 @@ export async function verifyDump(
     const target = withDatabase(verifyUrl, scratch);
     try {
       await run(
-        "pg_restore",
+        pgBinary("pg_restore"),
         ["--exit-on-error", "--no-owner", "--no-privileges", `--dbname=${scratch}`, file],
         libpqEnv(target)
       );
     } catch (error) {
       const detail = error instanceof Error ? error.message.split("\n")[0] : String(error);
-      throw new BackupError(`The dump could not be restored — it is truncated or corrupt. (${detail})`);
+      throw new BackupError(describeRestoreFailure(detail));
     }
     const restored = new Client({ connectionString: target });
     await restored.connect();
@@ -217,10 +285,16 @@ export async function backupDatabase(options: {
   await mkdir(options.dir, { recursive: true, mode: 0o700 });
   const file = join(options.dir, backupFileName(now));
   const partial = `${file}.partial`;
+  const verifyUrl = options.verifyUrl ?? options.databaseUrl;
+  const problem = versionProblem(
+    parseClientMajor(await run(pgBinary("pg_dump"), ["--version"], process.env)),
+    await serverMajor(verifyUrl)
+  );
+  if (problem) throw new BackupError(problem);
   try {
     const counts = await dumpDatabase(options.databaseUrl, partial);
     await chmod(partial, 0o600);
-    await verifyDump(partial, counts, options.verifyUrl ?? options.databaseUrl);
+    await verifyDump(partial, counts, verifyUrl);
     await rename(partial, file);
     const pruned = await pruneBackups(options.dir, options.keepDays, now);
     return { file, bytes: (await stat(file)).size, counts, pruned };

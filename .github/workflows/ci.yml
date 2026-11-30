@@ -126,12 +126,17 @@ jobs:
       # dump, restore into a scratch database, compare every table. A backup
       # script that only ever runs on the production server is first tested
       # on the day it is needed.
+      #
+      # The client must match the server's major. The runner's default
+      # pg_dump is newer than PostgreSQL 16, and its dumps do not restore into
+      # 16 (`SET transaction_timeout`) — the first CI run found exactly that.
       - name: Backup and restore
         env:
           BACKUP_DIR: ${{ runner.temp }}/backups
+          PG_BIN_DIR: /usr/lib/postgresql/16/bin
         run: |
-          command -v pg_restore || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
-          pg_dump --version
+          test -x "$PG_BIN_DIR/pg_dump" || { sudo apt-get update && sudo apt-get install -y postgresql-client-16; }
+          "$PG_BIN_DIR/pg_dump" --version
           npm run backup:db
 
       # Reports rather than fixes: npm audit fix has twice proposed downgrading

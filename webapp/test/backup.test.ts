@@ -1,6 +1,6 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTestDatabase, type TestDatabase } from "./helpers/test-db";
@@ -10,7 +10,11 @@ import {
   BackupError,
   compareCounts,
   dumpDatabase,
+  describeRestoreFailure,
   libpqEnv,
+  parseClientMajor,
+  pgBinary,
+  versionProblem,
   pruneBackups,
   verifyDump,
 } from "../src/lib/ops/backup";
@@ -75,6 +79,29 @@ describe("a backup", () => {
     await rm(d, { recursive: true });
   });
 
+  test("a pg_dump newer than the server is refused before anything is written", async () => {
+    // A stand-in pg_dump that reports itself as 18 — what a CI runner or an
+    // upgraded workstation carries next to a PostgreSQL 16 server.
+    const bin = await mkdtemp(join(tmpdir(), "geberit-fake-pg-"));
+    await writeFile(join(bin, "pg_dump"), "#!/bin/sh\necho 'pg_dump (PostgreSQL) 18.1'\n");
+    await chmod(join(bin, "pg_dump"), 0o755);
+    const d = await mkdtemp(join(tmpdir(), "geberit-backup-version-"));
+    const before = process.env.PG_BIN_DIR;
+    process.env.PG_BIN_DIR = bin;
+    try {
+      await assert.rejects(
+        backupDatabase({ databaseUrl: db.url, dir: d, keepDays: 30 }),
+        /pg_dump is PostgreSQL 18, the server it must restore into is 1\d/
+      );
+      assert.deepEqual(await readdir(d), []);
+    } finally {
+      if (before === undefined) delete process.env.PG_BIN_DIR;
+      else process.env.PG_BIN_DIR = before;
+      await rm(bin, { recursive: true });
+      await rm(d, { recursive: true });
+    }
+  });
+
   test("a failed backup leaves nothing that looks like one", async () => {
     const empty = await mkdtemp(join(tmpdir(), "geberit-backup-fail-"));
     const bad = db.url.replace(/\/geberit_test_backup$/, "/no_such_database_here");
@@ -128,5 +155,28 @@ describe("details", () => {
   test("compareCounts names missing, extra and differing tables", () => {
     assert.deepEqual(compareCounts({ A: 1, B: 2 }, { A: 1, C: 0 }), ["B: missing from the restore", "C: in the restore but not in the source"]);
     assert.deepEqual(compareCounts({ A: 1 }, { A: 1 }), []);
+  });
+
+  test("client and server versions: a newer pg_dump than the restore server is refused, with the fix", () => {
+    assert.equal(parseClientMajor("pg_dump (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)"), 16);
+    assert.equal(parseClientMajor("pg_dump (PostgreSQL) 18.1"), 18);
+    assert.equal(parseClientMajor("something else"), null);
+    assert.equal(versionProblem(16, 16), null);
+    assert.equal(versionProblem(16, 17), null, "an older pg_dump than the target is fine to restore");
+    assert.match(versionProblem(18, 16)!, /pg_dump is PostgreSQL 18, the server it must restore into is 16.*PG_BIN_DIR.*\/usr\/lib\/postgresql\/16\/bin/);
+    assert.ok(versionProblem(null, 16));
+    assert.ok(versionProblem(16, Number.NaN), "an unreadable server version is not a pass");
+  });
+
+  test("PG_BIN_DIR chooses the client binaries", () => {
+    assert.equal(pgBinary("pg_dump", "/usr/lib/postgresql/16/bin"), "/usr/lib/postgresql/16/bin/pg_dump");
+    assert.equal(pgBinary("pg_restore", ""), "pg_restore");
+  });
+
+  test("only a damaged file is called damaged", () => {
+    assert.match(describeRestoreFailure("pg_restore: error: could not read from input file: end of file"), /truncated or corrupt/);
+    const mismatch = describeRestoreFailure('pg_restore: error: unrecognized configuration parameter "transaction_timeout"');
+    assert.doesNotMatch(mismatch, /truncated|corrupt/);
+    assert.match(mismatch, /transaction_timeout/);
   });
 });

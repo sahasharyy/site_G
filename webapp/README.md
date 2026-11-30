@@ -38,7 +38,7 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 257 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 261 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
@@ -616,6 +616,11 @@ reported there too.
 
 - **Credentials** go to `pg_dump`/`pg_restore` through libpq's environment,
   never the command line, where other users could read them in `ps`.
+- **Client and server versions must agree.** A dump from a newer `pg_dump`
+  may not restore into an older server (17 writes `SET transaction_timeout`,
+  which 16 rejects), so a newer client is refused before anything is written.
+  `PG_BIN_DIR` points at the right one, e.g. `/usr/lib/postgresql/16/bin`.
+  CI's runner has exactly this mismatch, and that is how it was found.
 - **The test restore** needs `CREATEDB` on the source server, or a separate
   server in `BACKUP_VERIFY_URL` — the better option: a restore that works on
   another machine proves more.

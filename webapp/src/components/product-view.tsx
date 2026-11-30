@@ -53,7 +53,7 @@ const label = {
   font: "600 11px/1 var(--font-heading)",
   letterSpacing: ".1em",
   textTransform: "uppercase" as const,
-  color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+  color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
 };
 
 function Corners() {
@@ -81,11 +81,11 @@ export function AvailabilityBadge({
       : availability.kind === "in_transit"
         ? [
             `${t.inTransit} — ${availability.qty}${availability.eta ? `, ${t.onOrderBy} ${day(availability.eta, locale)}` : ""}`,
-            "#c07a2b",
+            "#9a5c1c",
           ]
         : [
             availability.eta ? `${t.onOrder}, ${t.onOrderBy} ${day(availability.eta, locale)}` : t.onOrder,
-            "color-mix(in srgb,var(--color-text) 45%,transparent)",
+            "color-mix(in srgb,var(--color-text) 65%,transparent)",
           ];
 
   return <span style={{ fontSize: 13, color: colour, fontWeight: 500 }}>{text}</span>;
@@ -135,7 +135,7 @@ function AttrTable({ rows, locale }: { rows: { key: string; value: string; unit:
                 textAlign: "left",
                 fontWeight: 400,
                 padding: "9px 12px 9px 0",
-                color: "color-mix(in srgb,var(--color-text) 60%,transparent)",
+                color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
                 width: "45%",
               }}
             >
@@ -238,7 +238,7 @@ export function ProductView({ product, locale }: { product: ProductPageData; loc
           ) : (
             <div
               className="blueprint"
-              style={{ aspectRatio: "4 / 3", display: "grid", placeItems: "center", color: "color-mix(in srgb,var(--color-text) 40%,transparent)" }}
+              style={{ aspectRatio: "4 / 3", display: "grid", placeItems: "center", color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}
             >
               <Corners />
               {t.photoPending}
@@ -263,11 +263,11 @@ export function ProductView({ product, locale }: { product: ProductPageData; loc
               <span style={{ font: "600 28px/1 var(--font-heading)" }}>
                 {money(Number(p.price.uah), locale)} ₴
               </span>
-              <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>
+              <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
                 / {UNIT_LABELS[p.unit] ?? p.unit}
               </span>
             </div>
-            <div style={{ fontSize: 12, marginTop: 6, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>
+            <div style={{ fontSize: 12, marginTop: 6, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
               {p.price.eur} € · {t.vatIncluded} ({p.price.vatEur} €)
             </div>
             <div style={{ fontSize: 12, marginTop: 8 }}>

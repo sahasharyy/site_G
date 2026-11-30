@@ -61,7 +61,7 @@ export default async function LocaleLayout(props: {
     <html lang={l}>
       <body>
         <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-          <div
+          <header
             style={{
               borderBottom: "1px solid var(--color-divider)",
               padding: "10px 24px",
@@ -79,7 +79,7 @@ export default async function LocaleLayout(props: {
               {cartCount > 0 ? ` (${cartCount})` : ""}
             </Link>
             <LocaleSwitcher current={l} />
-          </div>
+          </header>
           <div style={{ flex: 1 }}>{props.children}</div>
           <Footer locale={l} />
         </div>

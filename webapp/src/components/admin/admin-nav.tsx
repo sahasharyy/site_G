@@ -33,6 +33,7 @@ export async function AdminNav({ role }: { role: AdminRole }) {
 
   return (
     <aside
+      aria-label="Адміністрування"
       style={{
         width: 210,
         flex: "none",
@@ -66,7 +67,7 @@ export async function AdminNav({ role }: { role: AdminRole }) {
           fontSize: 11,
           letterSpacing: ".08em",
           textTransform: "uppercase",
-          color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+          color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
         }}
       >
         {role === "OWNER" ? "Власник" : "Редактор"}

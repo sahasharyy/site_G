@@ -9,7 +9,7 @@ const label = {
   font: "600 11px/1 var(--font-heading)",
   letterSpacing: ".1em",
   textTransform: "uppercase" as const,
-  color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+  color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
 };
 
 export function Footer({ locale }: { locale: Locale }) {
@@ -49,7 +49,7 @@ export function Footer({ locale }: { locale: Locale }) {
           margin: "0 auto",
           padding: "0 24px 26px",
           fontSize: 12,
-          color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+          color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
         }}
       >
         {t.indicativePrice}

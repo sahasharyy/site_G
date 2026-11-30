@@ -94,7 +94,7 @@ export default async function ImportsPage(props: {
             style={{
               fontSize: 12,
               margin: "10px 0 0",
-              color: "color-mix(in srgb,var(--color-text) 62%,transparent)",
+              color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
             }}
           >
             Файл спершу перевіряється й показується для підтвердження. До підтвердження база не
@@ -195,7 +195,7 @@ export default async function ImportsPage(props: {
         </Panel>
       )}
 
-      <p style={{ fontSize: 12, marginTop: 14, color: "color-mix(in srgb,var(--color-text) 62%,transparent)" }}>
+      <p style={{ fontSize: 12, marginTop: 14, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
         Відкат повертає стан бази <em>і</em> пошукового індексу разом — інакше вітрина й пошук
         починають розповідати різне. <Link href="/admin/prices">Перевизначення цін</Link> відкат
         імпорту не чіпає.

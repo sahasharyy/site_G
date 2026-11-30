@@ -22,7 +22,7 @@ export function PageTitle({ children, hint }: { children: ReactNode; hint?: stri
             margin: "8px 0 0",
             maxWidth: "70ch",
             lineHeight: 1.55,
-            color: "color-mix(in srgb,var(--color-text) 62%,transparent)",
+            color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
           }}
         >
           {hint}
@@ -65,7 +65,7 @@ export function Label({ children }: { children: ReactNode }) {
         font: "600 11px/1 var(--font-heading)",
         letterSpacing: ".1em",
         textTransform: "uppercase",
-        color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+        color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
         marginBottom: 6,
       }}
     >

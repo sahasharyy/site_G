@@ -69,7 +69,7 @@ export default async function AdminDashboard() {
                 font: "600 11px/1 var(--font-heading)",
                 letterSpacing: ".1em",
                 textTransform: "uppercase",
-                color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+                color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
                 marginBottom: 10,
               }}
             >

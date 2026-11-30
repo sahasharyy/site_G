@@ -111,7 +111,7 @@ export default async function ImportPreviewPage(props: { params: Promise<{ id: s
           <h2 style={{ font: "600 15px/1.2 var(--font-heading)", margin: "0 0 4px" }}>
             Що зміниться в цінах
           </h2>
-          <p style={{ fontSize: 12, margin: "0 0 12px", color: "color-mix(in srgb,var(--color-text) 62%,transparent)" }}>
+          <p style={{ fontSize: 12, margin: "0 0 12px", color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
             Цю таблицю треба переглянути перед застосуванням — контракт вимагає цього для кожного
             файла перевизначень, незалежно від розміру.
           </p>

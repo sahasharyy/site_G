@@ -110,7 +110,7 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
       <div className="blueprint" style={{ background: "transparent", overflowX: "auto" }}>
         <BlueprintCorners />
         {loading ? (
-          <p style={{ padding: 20, margin: 0, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>Loading…</p>
+          <p style={{ padding: 20, margin: 0, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>Loading…</p>
         ) : (
           <table className="table" style={{ margin: 0, minWidth: 560 }}>
             <thead>
@@ -129,7 +129,7 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
                     {u.id === currentUserId && <span style={{ marginLeft: 8, fontSize: 11, color: "var(--color-accent)" }}>(you)</span>}
                   </td>
                   <td>{u.role === "OWNER" ? "Owner" : "Editor"}</td>
-                  <td style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>{new Date(u.createdAt).toLocaleDateString("en-GB")}</td>
+                  <td style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>{new Date(u.createdAt).toLocaleDateString("en-GB")}</td>
                   <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                     <button type="button" className="btn btn-ghost" onClick={() => changeRole(u)}>Make {u.role === "OWNER" ? "editor" : "owner"}</button>
                     <button type="button" className="btn btn-ghost" onClick={() => resetPassword(u)}>Reset password</button>

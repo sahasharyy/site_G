@@ -111,7 +111,7 @@ export default async function SettingsPage(props: {
             style={{
               fontSize: 12,
               margin: "8px 0 14px",
-              color: "color-mix(in srgb,var(--color-text) 60%,transparent)",
+              color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
             }}
           >
             {row?.updatedAt

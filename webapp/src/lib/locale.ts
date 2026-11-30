@@ -118,6 +118,8 @@ export interface Dictionary {
   inCart: string;
   quantity: string;
   remove: string;
+  /** The cart's name column, for screen readers. */
+  product: string;
   update: string;
   lineTotal: string;
   cartTotal: string;
@@ -212,6 +214,7 @@ const uk: Dictionary = {
   inCart: "у кошику",
   quantity: "Кількість",
   remove: "Прибрати",
+  product: "Найменування",
   update: "Оновити",
   lineTotal: "Сума",
   cartTotal: "Разом орієнтовно",
@@ -307,6 +310,7 @@ const en: Dictionary = {
   inCart: "in the cart",
   quantity: "Quantity",
   remove: "Remove",
+  product: "Product",
   update: "Update",
   lineTotal: "Line total",
   cartTotal: "Indicative total",
@@ -402,6 +406,7 @@ const ru: Dictionary = {
   inCart: "в корзине",
   quantity: "Количество",
   remove: "Убрать",
+  product: "Наименование",
   update: "Обновить",
   lineTotal: "Сумма",
   cartTotal: "Итого ориентировочно",

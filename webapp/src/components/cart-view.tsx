@@ -45,12 +45,16 @@ export function CartTable({ cart, locale }: { cart: ResolvedCart; locale: Locale
       <thead>
         <tr style={{ borderBottom: "1px solid var(--color-divider)", textAlign: "left" }}>
           <th style={{ padding: "8px 0", fontWeight: 600 }}>{t.article}</th>
-          <th style={{ padding: "8px 0", fontWeight: 600 }} />
+          <th style={{ padding: "8px 0", fontWeight: 600 }}>
+            <span className="visually-hidden">{t.product}</span>
+          </th>
           <th style={{ padding: "8px 0", fontWeight: 600, width: 150 }}>{t.quantity}</th>
           <th style={{ padding: "8px 0", fontWeight: 600, textAlign: "right", width: 120 }}>
             {t.lineTotal}
           </th>
-          <th style={{ width: 90 }} />
+          <th style={{ width: 90 }}>
+            <span className="visually-hidden">{t.remove}</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -69,7 +73,7 @@ export function CartTable({ cart, locale }: { cart: ResolvedCart; locale: Locale
               <div
                 style={{
                   fontSize: 12,
-                  color: "color-mix(in srgb, var(--color-text) 60%, transparent)",
+                  color: "color-mix(in srgb, var(--color-text) 65%, transparent)",
                 }}
               >
                 {money(line.unitUah, locale)} × {line.qty}
@@ -203,7 +207,7 @@ function Field({
       <span style={{ display: "block", fontSize: 13, marginBottom: 4, fontWeight: 500 }}>
         {label}
         {!required && (
-          <span style={{ fontWeight: 400, color: "color-mix(in srgb, var(--color-text) 55%, transparent)" }}>
+          <span style={{ fontWeight: 400, color: "color-mix(in srgb, var(--color-text) 65%, transparent)" }}>
             {" "}
             ({note ?? t.requestOptional})
           </span>
@@ -242,7 +246,7 @@ function Field({
       {!err && hint && (
         <span
           id={`${id}-hint`}
-          style={{ display: "block", fontSize: 12, marginTop: 3, color: "color-mix(in srgb, var(--color-text) 55%, transparent)" }}
+          style={{ display: "block", fontSize: 12, marginTop: 3, color: "color-mix(in srgb, var(--color-text) 65%, transparent)" }}
         >
           {hint}
         </span>

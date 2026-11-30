@@ -116,7 +116,7 @@ export default async function ProductEditPage(props: {
             style={{
               fontSize: 12,
               margin: "0 0 14px",
-              color: "color-mix(in srgb,var(--color-text) 62%,transparent)",
+              color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
             }}
           >
             Редагується в обліковій системі, не тут. Кожен імпорт перезаписує ці поля.
@@ -170,7 +170,7 @@ export default async function ProductEditPage(props: {
               style={{
                 fontSize: 12,
                 margin: "0 0 12px",
-                color: "color-mix(in srgb,var(--color-text) 62%,transparent)",
+                color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
               }}
             >
               Ручна поправка між вивантаженнями. Наступний імпорт перезапише її — облікова система
@@ -213,7 +213,7 @@ export default async function ProductEditPage(props: {
           style={{
             fontSize: 12,
             margin: "0 0 14px",
-            color: "color-mix(in srgb,var(--color-text) 62%,transparent)",
+            color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
           }}
         >
           Окрема таблиця, якої імпорт не торкається — написане тут не може бути перезаписане

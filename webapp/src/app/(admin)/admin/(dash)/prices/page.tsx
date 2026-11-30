@@ -126,7 +126,7 @@ export default async function PricesPage(props: {
                 style={{
                   fontSize: 13,
                   margin: "0 0 12px",
-                  color: "color-mix(in srgb,var(--color-text) 62%,transparent)",
+                  color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
                 }}
               >
                 Ці ціни не мають дати завершення і діятимуть, поки їх не знімуть вручну.

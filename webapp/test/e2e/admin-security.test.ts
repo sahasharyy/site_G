@@ -343,3 +343,12 @@ describe("cross-site writes to the admin API are refused (QA M8)", () => {
     assert.equal(res.status, 403);
   });
 });
+
+describe("the sign-in page (QA)", () => {
+  test("is in Ukrainian, has a heading, and suggests no username", async () => {
+    const html = await (await fetch(`${BASE}/admin/login`)).text();
+    assert.match(html, /<h1[^>]*>Вхід в адміністрування<\/h1>/);
+    assert.doesNotMatch(html, /promo codes|Sign in to manage/i, "stale English copy about features that do not exist");
+    assert.doesNotMatch(html, /autoComplete="username"[^>]*value="admin"|value="admin"[^>]*autoComplete="username"/i);
+  });
+});

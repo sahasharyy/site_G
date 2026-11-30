@@ -96,7 +96,7 @@ export default async function CategoryPage(props: {
       <h1 style={{ font: "600 30px/1.1 var(--font-heading)", letterSpacing: ".02em", marginBottom: 6 }}>
         {category.nameUk}
       </h1>
-      <p style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 55%,transparent)", marginBottom: 28 }}>
+      <p style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 65%,transparent)", marginBottom: 28 }}>
         {t.indicativePrice}
       </p>
 

@@ -73,7 +73,7 @@ export default async function CatalogPage(props: {
       <p
         style={{
           fontSize: 12,
-          color: "color-mix(in srgb,var(--color-text) 55%,transparent)",
+          color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
           marginBottom: 28,
         }}
       >

@@ -235,7 +235,7 @@ export default async function RequestPage(props: {
           style={{
             fontSize: 12,
             marginTop: 12,
-            color: "color-mix(in srgb,var(--color-text) 62%,transparent)",
+            color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
           }}
         >
           Ціни орієнтовні. Остаточна фіксується при виставленні рахунку.
@@ -244,7 +244,7 @@ export default async function RequestPage(props: {
 
       <Panel style={{ marginTop: 16 }}>
         <h2 style={{ font: "600 15px/1.2 var(--font-heading)", margin: "0 0 4px" }}>Журнал доступу</h2>
-        <p style={{ fontSize: 12, margin: "0 0 12px", color: "color-mix(in srgb,var(--color-text) 62%,transparent)" }}>
+        <p style={{ fontSize: 12, margin: "0 0 12px", color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
           Хто відкривав цю заявку і що робив. Журнал живе окремо від заявки й переживає її видалення —
           інакше стирання даних стирало б і слід того, хто їх читав.
         </p>

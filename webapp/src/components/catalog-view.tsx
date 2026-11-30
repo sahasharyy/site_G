@@ -59,7 +59,7 @@ const label = {
   font: "600 11px/1 var(--font-heading)",
   letterSpacing: ".1em",
   textTransform: "uppercase" as const,
-  color: "color-mix(in srgb,var(--color-text) 50%,transparent)",
+  color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
 };
 
 function Corners() {
@@ -167,7 +167,7 @@ export function FacetSidebar({
                     {on ? "× " : ""}
                     {value.replace(/_/g, " ")}
                   </span>
-                  <span style={{ color: "color-mix(in srgb,var(--color-text) 45%,transparent)" }}>
+                  <span style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
                     {counts[value]}
                   </span>
                 </Link>
@@ -193,7 +193,7 @@ export function ProductTile({ doc, rate, locale }: { doc: ProductDocument; rate:
       >
         {docName(doc, locale)}
       </Link>
-      <span style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 55%,transparent)" }}>
+      <span style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
         {doc.collection ?? doc.category_uk ?? ""}
       </span>
       <div style={{ flex: 1 }} />
@@ -204,14 +204,14 @@ export function ProductTile({ doc, rate, locale }: { doc: ProductDocument; rate:
             style={{
               fontSize: 12,
               textDecoration: "line-through",
-              color: "color-mix(in srgb,var(--color-text) 45%,transparent)",
+              color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
             }}
           >
             {money(doc.priceEurBase * rate, locale)} ₴
           </span>
         )}
       </div>
-      <span style={{ fontSize: 12, color: doc.inStock ? "var(--color-accent)" : "color-mix(in srgb,var(--color-text) 45%,transparent)" }}>
+      <span style={{ fontSize: 12, color: doc.inStock ? "var(--color-accent)" : "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
         {doc.inStock ? t.inStock : t.onOrder}
       </span>
     </article>
@@ -284,7 +284,7 @@ export function CatalogResults({
       <FacetSidebar state={state} facets={outcome.facets} basePath={base} locale={locale} />
       <div style={{ flex: 1, minWidth: 320 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
-          <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}>
+          <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
             {t.found}: {outcome.total}
           </span>
           <SortControl state={state} basePath={base} locale={locale} />
@@ -350,7 +350,7 @@ export function CategoryNav({
             }}
           >
             {node.nameUk}{" "}
-            <span style={{ color: "color-mix(in srgb,var(--color-text) 40%,transparent)" }}>{node.count}</span>
+            <span style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>{node.count}</span>
           </Link>
           {node.children.map((child) => (
             <Link
@@ -365,7 +365,7 @@ export function CategoryNav({
               }}
             >
               {child.nameUk}{" "}
-              <span style={{ color: "color-mix(in srgb,var(--color-text) 40%,transparent)" }}>{child.count}</span>
+              <span style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>{child.count}</span>
             </Link>
           ))}
         </div>
@@ -389,22 +389,22 @@ export function Breadcrumb({
     <nav aria-label={t.categories} style={{ fontSize: 12, marginBottom: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
       <Link
         href={localePath(locale, "catalog")}
-        style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)", textDecoration: "none" }}
+        style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)", textDecoration: "none" }}
       >
         {t.catalogue}
       </Link>
       {trail.map((c) => (
         <span key={c.slug} style={{ display: "contents" }}>
-          <span style={{ color: "color-mix(in srgb,var(--color-text) 35%,transparent)" }}>/</span>
+          <span style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>/</span>
           <Link
             href={localePath(locale, `category/${c.slug}`)}
-            style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)", textDecoration: "none" }}
+            style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)", textDecoration: "none" }}
           >
             {c.nameUk}
           </Link>
         </span>
       ))}
-      <span style={{ color: "color-mix(in srgb,var(--color-text) 35%,transparent)" }}>/</span>
+      <span style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>/</span>
       <span>{current}</span>
     </nav>
   );

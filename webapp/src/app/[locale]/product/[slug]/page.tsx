@@ -129,7 +129,7 @@ export default async function ProductPage(props: {
         <nav style={{ fontSize: 12, marginBottom: 10 }}>
           <Link
             href={localePath(l, "catalog")}
-            style={{ color: "color-mix(in srgb,var(--color-text) 60%,transparent)" }}
+            style={{ color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}
           >
             Catalogue
           </Link>

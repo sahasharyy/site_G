@@ -18,7 +18,10 @@ env:
 jobs:
   check:
     name: Lint, types, tests, build
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: latest moved to 26.04, whose archive has only
+    # the PostgreSQL 18 client, and the backups must be made and test-restored
+    # with the 16 client that matches production (docker-compose.yml).
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: webapp

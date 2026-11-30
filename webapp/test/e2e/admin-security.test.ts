@@ -225,15 +225,23 @@ describe("the server will not start without a session secret", () => {
     // so the variable has to be absent from the file for this to mean anything.
     // An earlier version of this check passed while the secret was still being
     // loaded from .env behind its back.
+    //
+    // CI has no .env at all — its configuration is the job's environment — so
+    // a missing file means there is nothing on disk to remove, not a failure.
     const envPath = ".env";
-    const original = await readFile(envPath, "utf8");
-    const without = original
-      .split("\n")
-      .filter((line) => !line.startsWith("ADMIN_SESSION_SECRET"))
-      .join("\n");
+    const original = await readFile(envPath, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
 
     try {
-      await writeFile(envPath, without, "utf8");
+      if (original !== null) {
+        const without = original
+          .split("\n")
+          .filter((line) => !line.startsWith("ADMIN_SESSION_SECRET"))
+          .join("\n");
+        await writeFile(envPath, without, "utf8");
+      }
 
       // The variable must also be absent from the environment this process
       // hands the child. `execFile` inherits `process.env` by default, and the
@@ -276,7 +284,7 @@ describe("the server will not start without a session secret", () => {
       // Not merely a stack trace: the message has to tell an operator what to do.
       assert.match(result.output, /randomBytes/, "the message should say how to generate one");
     } finally {
-      await writeFile(envPath, original, "utf8");
+      if (original !== null) await writeFile(envPath, original, "utf8");
     }
   });
 });

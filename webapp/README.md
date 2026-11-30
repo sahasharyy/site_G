@@ -538,8 +538,11 @@ length of one job. Nothing in the workflow reaches production.
 this environment against a database created from nothing (`geberit_ci`):
 every step passed — 231 unit tests, 78 end-to-end, 175 URLs, zero advisories
 (the suite has grown since; the counts at the top of this file are current).
-The workflow file itself has not yet run on GitHub, and the Docker image has
-never been built anywhere: its first build is that `image` job.
+Its first run on GitHub then failed on one end-to-end test that assumed a
+`.env` file exists — true on every development machine, false in CI, where
+configuration is the job's environment. The test is fixed, and both suites now
+pass locally with no `.env` at all. The Docker image has never been built
+outside CI: its first build is the `image` job.
 
 **Release target is not settled.** The image is published; nothing deploys it.
 Where production runs (a VPS with compose, a container platform) is a decision

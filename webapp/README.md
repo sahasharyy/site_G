@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 313 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 322 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 104 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 108 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -473,6 +473,42 @@ is called, so a caller being refused does not get work done on their behalf. A
 missing account and a wrong password give the same answer, after the same
 work — the route verifies against a throwaway hash when there is no user, so
 absence cannot be timed.
+
+### Security review findings, and what they changed
+
+A review that attacked the running deployment found, and these now hold:
+
+- **Rate limits key on an address the caller cannot choose.** The login and
+  request-form limits once read `X-Real-IP` — whatever the client sent —
+  and, without it, put everyone in one bucket, so ten wrong passwords from
+  anyone locked the owner out. `peer-address.cjs` is preloaded into the
+  server (`npm start`, the image, CI) and records the TCP peer;
+  `TRUSTED_PROXY_COUNT` says how many reverse proxies of ours sit in front
+  (0 when exposed directly, as `docker-compose.yml` is). In production the
+  app says at startup if the count is unset or the preload missing.
+- **Search filter values are escaped completely** (backslashes too), so a
+  facet value cannot rewrite the Meilisearch filter.
+- **Product JSON-LD cannot close its `<script>`**: a description containing
+  `</script>` — any editor can write one — no longer injects markup.
+- **Cross-site writes to `/api/admin` are refused** (foreign Origin, or a
+  non-JSON body); Server Actions get Next's own Origin check.
+- **Import files up to 25 MB** upload through `POST /api/admin/imports`;
+  Server Actions keep Next's 1 MB ceiling for every anonymous form.
+
+Checked and sound: every Server Action and admin route checks the role;
+login answers in the same time for unknown users; no raw SQL; nothing
+personal is logged; mail headers cannot be injected; `npm audit` is clean.
+
+**Left for the owner** (configuration, or a decision, not code):
+- the app uses the Meilisearch **master key**; production should give it a
+  key limited to the `products` indexes;
+- `docker-compose.yml` defaults the database password to `geberit` (the port
+  is bound to 127.0.0.1) — set `POSTGRES_PASSWORD`;
+- password hashing uses scrypt at Node's default cost (N=16384); OWASP now
+  suggests 2^17 — raising it means rehashing at next sign-in;
+- any editor can apply a `price_overrides` file, while clearing an override
+  and changing the rate are owner-only. Whether that is intended is a
+  decision for the owner.
 
 ## Docker
 

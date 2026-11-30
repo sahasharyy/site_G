@@ -33,6 +33,7 @@ export async function AdminNav({ role }: { role: AdminRole }) {
 
   return (
     <aside
+      className="admin-nav"
       aria-label="Адміністрування"
       style={{
         width: 210,

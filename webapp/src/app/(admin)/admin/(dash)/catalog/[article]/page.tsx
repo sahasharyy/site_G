@@ -105,6 +105,12 @@ export default async function ProductEditPage(props: {
         <Notice kind="ok">Наявність скоригована. Наступний імпорт перезапише це значення.</Notice>
       )}
       {params.saved === "content" && <Notice kind="ok">Тексти збережено.</Notice>}
+      {params.index === "stale" && (
+        <Notice kind="warn">
+          Зміну збережено, але пошуковий індекс недоступний: каталог і пошук покажуть її після наступної
+          переіндексації (npm run reindex).
+        </Notice>
+      )}
 
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
         {/* ── What the feed owns ─────────────────────────────────────────── */}

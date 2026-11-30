@@ -10,9 +10,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", background: "var(--color-bg)" }}>
+    <div className="admin-shell" style={{ display: "flex", minHeight: "100vh", background: "var(--color-bg)" }}>
       <AdminNav role={session.role} />
-      <main style={{ flex: 1, minWidth: 0, padding: "28px 32px", maxWidth: 1100 }}>{children}</main>
+      <main className="admin-main" style={{ flex: 1, minWidth: 0, padding: "28px 32px", maxWidth: 1100 }}>{children}</main>
     </div>
   );
 }

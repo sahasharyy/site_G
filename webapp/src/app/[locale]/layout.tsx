@@ -61,6 +61,10 @@ export default async function LocaleLayout(props: {
     <html lang={l}>
       <body>
         <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+          {/* First stop for the keyboard: past the header to the page (QA, second round). */}
+          <a href="#content" className="skip-link">
+            {t.skipToContent}
+          </a>
           <header
             style={{
               borderBottom: "1px solid var(--color-divider)",
@@ -80,7 +84,7 @@ export default async function LocaleLayout(props: {
             </Link>
             <LocaleSwitcher current={l} />
           </header>
-          <div style={{ flex: 1 }}>{props.children}</div>
+          <div id="content" style={{ flex: 1 }}>{props.children}</div>
           <Footer locale={l} />
         </div>
         <Analytics />

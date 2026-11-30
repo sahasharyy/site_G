@@ -544,3 +544,45 @@ describe("import files of real size (security review)", () => {
     assert.equal(anonymous.status, 401);
   });
 });
+
+describe("publishing and stock reach the listing and the search (QA, second round)", () => {
+  const ARTICLE = "111.300.00.5";
+  const listed = async () => {
+    const catalog = await get("/uk/catalog", false);
+    const search = await get(`/uk/catalog?q=${ARTICLE}`, false);
+    return { catalog: catalog.includes(ARTICLE), search: search.includes(`/uk/product/111-300-00-5`) };
+  };
+
+  test("an unpublished position leaves the catalogue and the search; republished, it returns", async () => {
+    const page = await get(`/admin/catalog/${ARTICLE}`);
+    const action = actionIdFor(page, 'name="published"');
+    try {
+      const off = await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, published: "0" });
+      assert.match(off.headers.get("location") ?? "", /saved=published$/, "the index was not updated");
+      assert.deepEqual(await listed(), { catalog: false, search: false }, "still listed after unpublishing — its link is a 404");
+    } finally {
+      await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, published: "1" });
+    }
+    assert.deepEqual(await listed(), { catalog: true, search: true });
+  });
+
+  test("stock set to zero shows on the listing, not only on the product page", async () => {
+    const page = await get(`/admin/catalog/${ARTICLE}`);
+    const action = actionIdFor(page, 'name="qty"');
+    const before = await prisma.stock.findFirst({ where: { product: { article: ARTICLE }, warehouse: "KYIV" } });
+    const card = async () => {
+      const html = await get("/uk/catalog", false);
+      const at = html.indexOf(ARTICLE);
+      return html.slice(at, html.indexOf("</article>", at)).replace(/<!-- -->/g, "");
+    };
+    try {
+      await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, warehouse: "KYIV", qty: "0" });
+      await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, warehouse: "TRANSIT", qty: "0" });
+      assert.doesNotMatch(await card(), /В наявності/, "the listing still says in stock");
+    } finally {
+      await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, warehouse: "KYIV", qty: String(before?.qty ?? 12) });
+      await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, warehouse: "TRANSIT", qty: "40" });
+    }
+    assert.match(await card(), /В наявності/);
+  });
+});

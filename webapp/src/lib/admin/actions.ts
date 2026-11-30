@@ -22,6 +22,7 @@ import { erasePersonalData, isExpired, recordAccess } from "./personal-data";
 import { clientIp } from "@/lib/rate-limit";
 import type { AdminRole } from "@/lib/admin-auth";
 import { Prisma } from "@/generated/prisma/client";
+import { indexProducts, searchClient } from "@/lib/search";
 
 class NotAllowed extends Error {}
 
@@ -35,6 +36,22 @@ async function require(role?: AdminRole): Promise<{ uid: number; role: AdminRole
     select: { username: true },
   });
   return { uid: session.uid, role: session.role, who: user?.username ?? `#${session.uid}` };
+}
+
+/**
+ * Bring one position's search document in line with the database: updated
+ * if it is published, removed if not. False if the search service could not
+ * be reached — the database change stands, and the page says the listing
+ * will catch up at the next reindex.
+ */
+async function syncSearchDocument(productId: string): Promise<boolean> {
+  try {
+    await indexProducts(prisma, searchClient(), [productId]);
+    return true;
+  } catch (error) {
+    console.error("[admin] search index not updated:", error instanceof Error ? error.message : error);
+    return false;
+  }
 }
 
 function str(form: FormData, key: string): string {
@@ -108,7 +125,9 @@ export async function setStockAction(form: FormData): Promise<void> {
     update: { qty },
   });
 
-  redirect(`/admin/catalog/${encodeURIComponent(article)}?saved=stock`);
+  // Listings show availability from the search index, not the database.
+  const indexed = await syncSearchDocument(product!.id);
+  redirect(`/admin/catalog/${encodeURIComponent(article)}?saved=stock${indexed ? "" : "&index=stale"}`);
 }
 
 // ── Publication ──────────────────────────────────────────────────────────────
@@ -126,7 +145,12 @@ export async function setPublishedAction(form: FormData): Promise<void> {
   const published = str(form, "published") === "1";
 
   await prisma.product.updateMany({ where: { article }, data: { isPublished: published } });
-  redirect(`/admin/catalog/${encodeURIComponent(article)}?saved=published`);
+
+  // The catalogue and the search read the index: without this an unpublished
+  // position stayed in both, its link leading to a 404 (QA, second round).
+  const product = await prisma.product.findUnique({ where: { article }, select: { id: true } });
+  const indexed = product ? await syncSearchDocument(product.id) : true;
+  redirect(`/admin/catalog/${encodeURIComponent(article)}?saved=published${indexed ? "" : "&index=stale"}`);
 }
 
 // ── Descriptions and SEO, in three languages ─────────────────────────────────

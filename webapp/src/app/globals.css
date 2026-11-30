@@ -319,3 +319,22 @@ textarea.input { min-height: 90px; resize: vertical; }
   .results-facets { order: 2; width: 100%; }
   .results-main { order: 1; min-width: 0 !important; width: 100%; }
 }
+
+/* The admin panel on a phone: the side navigation becomes a bar across the
+   top and the content gets the full width — it had 180 of 390 pixels (QA,
+   second round). Inline styles set the desktop layout, hence !important. */
+@media (max-width: 760px) {
+  .admin-shell { flex-direction: column; }
+  .admin-nav {
+    width: 100% !important; min-height: 0 !important; position: static !important;
+    flex-direction: row !important; flex-wrap: wrap; align-items: center;
+    border-right: 0 !important; border-bottom: 1px solid var(--color-divider);
+    padding: 12px !important; gap: 4px 6px !important;
+  }
+  .admin-nav > div[style*="flex: 1"], .admin-nav > div[style*="flex:1"] { display: none; }
+  .admin-main { padding: 18px 16px !important; }
+}
+
+/* Hidden until focused: the first Tab on any storefront page. */
+.skip-link { position: absolute; left: 12px; top: -48px; padding: 8px 14px; background: var(--color-text); color: var(--color-bg); z-index: 10; }
+.skip-link:focus { top: 8px; }

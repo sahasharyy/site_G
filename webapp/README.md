@@ -481,9 +481,9 @@ Compose brings up four services: `db` (PostgreSQL 16), `search` (Meilisearch), `
 (one-shot) and `web`. `web` waits for `db` and `search` to pass their health checks and for
 `migrate` to exit successfully.
 
-> The `migrator` and `web` images have not been built in this environment —
-> there is no Docker daemon here. The first real build is the `image` job in CI
-> (see below). What *was* checked locally is the builder's `npm run build` with
+> The image is built by the `image` job in CI on every push, and passes there.
+> It has not been *run* as a container anywhere yet — there is no Docker daemon
+> in the environment this was written in. What *was* checked locally is the builder's `npm run build` with
 > no environment at all, as the Docker builder runs it: that exposed a database
 > client created on import, which made the image unbuildable, and is fixed
 > (`src/lib/db.ts`, `test/db.test.ts`).
@@ -538,11 +538,22 @@ length of one job. Nothing in the workflow reaches production.
 this environment against a database created from nothing (`geberit_ci`):
 every step passed — 231 unit tests, 78 end-to-end, 175 URLs, zero advisories
 (the suite has grown since; the counts at the top of this file are current).
-Its first run on GitHub then failed on one end-to-end test that assumed a
-`.env` file exists — true on every development machine, false in CI, where
-configuration is the job's environment. The test is fixed, and both suites now
-pass locally with no `.env` at all. The Docker image has never been built
-outside CI: its first build is the `image` job.
+**Both jobs now pass on GitHub**, the image included — its first build
+anywhere. Getting there took five runs, each failing on something the local
+rehearsal could not see:
+
+1. an end-to-end test assumed a `.env` file exists — CI has none; fixed, and
+   both suites now also pass locally with no `.env`;
+2. the runner's `pg_dump` is newer than PostgreSQL 16, so test restores failed
+   (and were mislabelled "corrupt") — now refused up front with the fix named,
+   and `PG_BIN_DIR` selects the client;
+3. that check only ran in the backup step, after the unit tests needed it;
+4. `ubuntu-latest` had become 26.04, with no PostgreSQL 16 client at all —
+   the job is pinned to `ubuntu-24.04`;
+5. registry names must be lowercase, and this repository is `site_G`.
+
+The image is **pushed** only from the default branch, which this work is not on
+yet, so nothing is in the registry until it is merged.
 
 **Release target is not settled.** The image is published; nothing deploys it.
 Where production runs (a VPS with compose, a container platform) is a decision

@@ -280,9 +280,11 @@ export function CatalogResults({
   const t = dictionary(locale);
   const base = basePath ?? localePath(locale, CATALOG_PATH.replace(/^\//, ""));
   return (
-    <div style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
-      <FacetSidebar state={state} facets={outcome.facets} basePath={base} locale={locale} />
-      <div style={{ flex: 1, minWidth: 320 }}>
+    <div className="results" style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
+      <div id="facets" className="results-facets">
+        <FacetSidebar state={state} facets={outcome.facets} basePath={base} locale={locale} />
+      </div>
+      <div className="results-main" style={{ flex: 1, minWidth: 320 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
           <span style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>
             {t.found}: {outcome.total}

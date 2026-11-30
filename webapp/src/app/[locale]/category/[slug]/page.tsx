@@ -5,6 +5,7 @@ import { getEurRate } from "@/lib/settings";
 import { searchClient, parseCatalogState, toSearchQuery, searchProducts, catalogHref, pageOutOfRange, withPage } from "@/lib/search";
 import type { RawSearchParams } from "@/lib/search";
 import { categoryBySlug, categoryTree, findCategoryNode } from "@/lib/catalog-tree";
+import { SearchBox } from "@/components/search-box";
 import { CatalogResults, CategoryNav, Breadcrumb } from "@/components/catalog-view";
 import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
@@ -99,9 +100,19 @@ export default async function CategoryPage(props: {
       <p style={{ fontSize: 12, color: "color-mix(in srgb,var(--color-text) 65%,transparent)", marginBottom: 28 }}>
         {t.indicativePrice}
       </p>
+      <div style={{ marginBottom: 24 }}>
+        <SearchBox locale={l} defaultValue={""} />
+      </div>
 
-      <div style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div style={{ width: 240, flex: "none" }}>
+      {/* On a phone the results come first and the navigation after them —
+          it used to take two screens of scrolling to reach a product (QA M11).
+          CSS order only: the HTML, and so a screen reader, keeps the menu
+          first, and nothing needs JavaScript. */}
+      <a href="#facets" className="listing-jump">
+        {t.categoriesAndFilters} ↓
+      </a>
+      <div className="listing" style={{ display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div id="filters" className="listing-side" style={{ width: 240, flex: "none" }}>
           <CategoryNav tree={tree} activeSlug={category.slug} locale={l} />
         </div>
         <div style={{ flex: 1, minWidth: 320 }}>

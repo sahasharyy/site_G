@@ -14,6 +14,48 @@
 import type { Settings } from "meilisearch";
 import { FACET_KEYS, RANGE_KEYS } from "./documents";
 
+/**
+ * Geberit series as customers type them in Cyrillic (QA M10).
+ *
+ * The feed names series in Latin — Sigma20, Duofix, AquaClean — and a buyer
+ * in Ukraine as often types «сигма» or «дуофікс». Those found nothing: typo
+ * tolerance bridges a letter or two, not an alphabet. Each Cyrillic spelling
+ * here is a one-way synonym for the Latin name, so «сигма» searches as
+ * "sigma" and nothing else changes.
+ *
+ * Curated, not transliterated: automatic transliteration turns ordinary words
+ * into series names («мера», «дельта», «ван»). Add a series when it enters the
+ * catalogue; the test in test/search-cases.test.ts covers the mechanism.
+ */
+export const SERIES_SPELLINGS: Record<string, string[]> = {
+  geberit: ["геберіт", "геберит"],
+  sigma: ["сигма", "сігма"],
+  omega: ["омега"],
+  duofix: ["дуофікс", "дуофикс"],
+  kombifix: ["комбіфікс", "комбификс"],
+  aquaclean: ["аквакліан", "акваклін", "акваклин"],
+  tuma: ["тума"],
+  mepla: ["мепла"],
+  mapress: ["мапрес", "мапресс"],
+  silent: ["сайлент", "сілент", "силент"],
+  icon: ["айкон", "ікон", "икон"],
+  monolith: ["моноліт", "монолит"],
+  cleanline: ["клінлайн", "клинлайн"],
+  pluvia: ["плувія", "плувия"],
+  renova: ["ренова"],
+  acanto: ["аканто"],
+  smyle: ["смайл"],
+  xeno: ["ксено"],
+};
+
+function seriesSynonyms(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [latin, spellings] of Object.entries(SERIES_SPELLINGS)) {
+    for (const s of spellings) out[s] = [latin];
+  }
+  return out;
+}
+
 export const PRODUCT_INDEX_SETTINGS: Settings = {
   searchableAttributes: [
     "articleNormalized",
@@ -67,4 +109,6 @@ export const PRODUCT_INDEX_SETTINGS: Settings = {
   faceting: { maxValuesPerFacet: 200 },
 
   pagination: { maxTotalHits: 2000 },
+
+  synonyms: seriesSynonyms(),
 };

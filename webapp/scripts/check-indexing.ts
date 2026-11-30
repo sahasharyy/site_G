@@ -29,6 +29,13 @@ interface Expectation {
   follow: boolean;
   /** Expected canonical, as a path. */
   canonical: string;
+  /**
+   * The row is about a page beyond the first. When the test catalogue is too
+   * small for that page to exist, the URL must redirect to the last page,
+   * every other parameter kept (QA M5) — an empty page is never served. The
+   * row's meta tags are then covered by test/seo-indexing.test.ts.
+   */
+  paged?: boolean;
   /** The row of the table being checked, for the failure message. */
   rule: string;
 }
@@ -63,13 +70,13 @@ const EXPECTATIONS: Expectation[] = [
     canonical: CAT, rule: "?sort= canonicalises to the category" },
   { url: `${CAT}?collection=Sigma&sort=price_desc`, index: false, follow: true,
     canonical: CAT, rule: "?sort= wins over an otherwise indexable facet" },
-  { url: `${CAT}?page=2&sort=price_asc`, index: false, follow: true,
+  { url: `${CAT}?page=2&sort=price_asc`, index: false, follow: true, paged: true,
     canonical: CAT, rule: "?sort= wins over pagination" },
 
   // ── Пагінація → index, follow, самоканонікал ───────────────────────────────
-  { url: `${CAT}?page=2`, index: true, follow: true,
+  { url: `${CAT}?page=2`, index: true, follow: true, paged: true,
     canonical: `${CAT}?page=2`, rule: "pagination is self-canonical, not folded onto page 1" },
-  { url: `${CAT}?collection=Sigma&page=3`, index: true, follow: true,
+  { url: `${CAT}?collection=Sigma&page=3`, index: true, follow: true, paged: true,
     canonical: `${CAT}?collection=Sigma&page=3`, rule: "a white-listed facet paginates and stays indexable" },
 
   // ── Ціновий діапазон, наявність → noindex, follow ──────────────────────────
@@ -159,9 +166,24 @@ function canonicalFrom(html: string): string | null {
 async function main() {
   const failures: string[] = [];
   let checked = 0;
+  const redirectedPages: string[] = [];
 
   for (const e of EXPECTATIONS) {
     const res = await fetch(`${BASE}${e.url}`, { redirect: "manual" });
+    if (e.paged && [303, 307, 308].includes(res.status)) {
+      const from = new URL(e.url, BASE);
+      const to = new URL(res.headers.get("location") ?? "", BASE);
+      const lower = Number(to.searchParams.get("page") ?? 1) < Number(from.searchParams.get("page"));
+      from.searchParams.delete("page");
+      to.searchParams.delete("page");
+      if (to.pathname !== from.pathname || !lower || !sameAddress(`${to.pathname}${to.search}`, `${from.pathname}${from.search}`)) {
+        failures.push(`${e.url}\n    a page past the end must redirect to the last page, parameters kept; got ${to.pathname}${to.search}`);
+      } else {
+        redirectedPages.push(e.url);
+        checked++;
+      }
+      continue;
+    }
     if (res.status !== 200) {
       failures.push(`${e.url}\n    expected 200, got ${res.status} — the URL set is stale`);
       continue;
@@ -219,6 +241,12 @@ async function main() {
     process.exit(1);
   }
   console.log(`\n${checked} URLs checked against the indexing policy — all agree.`);
+  if (redirectedPages.length) {
+    console.log(
+      `  ${redirectedPages.length} paged URL(s) are past the end of the test catalogue and redirect to the last page, as they must;` +
+        ` their meta tags are covered by test/seo-indexing.test.ts.`
+    );
+  }
 }
 
 main().catch((err) => {

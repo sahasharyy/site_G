@@ -98,6 +98,7 @@ export interface Dictionary {
   replacedBy: string;
   searchPlaceholder: string;
   notFoundTitle: string;
+  categoriesAndFilters: string;
   notFoundBody: string;
   home: string;
   search: string;
@@ -195,6 +196,7 @@ const uk: Dictionary = {
   replacedBy: "Актуальна заміна",
   searchPlaceholder: "Артикул або назва…",
   notFoundTitle: "Сторінку не знайдено",
+  categoriesAndFilters: "Категорії та фільтри",
   notFoundBody: "Можливо, посилання застаріло або в ньому помилка. Знайдіть позицію за артикулом чи назвою — або перейдіть до каталогу.",
   home: "Головна",
   search: "Знайти",
@@ -291,6 +293,7 @@ const en: Dictionary = {
   replacedBy: "Replaced by",
   searchPlaceholder: "Article number or name…",
   notFoundTitle: "Page not found",
+  categoriesAndFilters: "Categories and filters",
   notFoundBody: "The link may be out of date or mistyped. Search by article number or name — or go to the catalogue.",
   home: "Home",
   search: "Search",
@@ -387,6 +390,7 @@ const ru: Dictionary = {
   replacedBy: "Актуальная замена",
   searchPlaceholder: "Артикул или название…",
   notFoundTitle: "Страница не найдена",
+  categoriesAndFilters: "Категории и фильтры",
   notFoundBody: "Возможно, ссылка устарела или в ней ошибка. Найдите позицию по артикулу или названию — или перейдите в каталог.",
   home: "Главная",
   search: "Найти",

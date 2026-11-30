@@ -28,6 +28,7 @@ import {
   type SearchQuery,
 } from "../src/lib/search";
 import { setEurRate } from "../src/lib/settings";
+import { PRODUCT_INDEX_SETTINGS, SERIES_SPELLINGS } from "../src/lib/search/settings";
 import type { Meilisearch } from "meilisearch";
 
 const FIXTURES = join(import.meta.dirname, "fixtures");
@@ -298,5 +299,27 @@ describe("an empty result is never a dead end", () => {
     assert.ok(outcome.hits.length > 0);
     assert.equal(outcome.fallback, "variant_group");
     assert.ok(outcome.hits.every((h) => h.variantGroup === "115.770"));
+  });
+});
+
+describe("series typed in Cyrillic (QA M10)", () => {
+  test("«сигма», «Сигма» and «сігма» find what «Sigma» finds", async () => {
+    const latin = (await searchProducts(search, { q: "sigma" }, NAMES.live)).hits.map((h) => h.article).sort();
+    assert.ok(latin.length > 0);
+    for (const q of ["сигма", "Сигма", "сігма"]) {
+      const cyr = (await searchProducts(search, { q }, NAMES.live)).hits.map((h) => h.article).sort();
+      assert.deepEqual(cyr, latin, q);
+    }
+  });
+
+  test("every spelling in the list maps to its Latin name, one way", () => {
+    for (const [latin, spellings] of Object.entries(SERIES_SPELLINGS)) {
+      assert.match(latin, /^[a-z]+$/);
+      for (const s of spellings) {
+        assert.match(s, /^[а-яіїєґ]+$/, `${s} is not a lower-case Cyrillic word`);
+        assert.deepEqual(PRODUCT_INDEX_SETTINGS.synonyms?.[s], [latin]);
+      }
+      assert.equal(PRODUCT_INDEX_SETTINGS.synonyms?.[latin], undefined, `${latin} must not expand into Cyrillic`);
+    }
   });
 });

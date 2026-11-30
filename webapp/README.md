@@ -527,7 +527,7 @@ imports are properties of those systems):
 **`image`** — builds the Docker image once `check` passes. A pull request builds
 it and throws it away, so a Dockerfile that stops working fails the pull
 request rather than the release. Only the default branch **pushes**, to
-`ghcr.io/<owner>/<repo>`, tagged with the commit SHA and `latest`.
+`ghcr.io/<owner>/<repo>` (lowercased — registry names must be), tagged with the commit SHA and `latest`.
 
 **Secrets.** None to configure. The registry login uses the workflow's own
 `GITHUB_TOKEN`. The database password, Meilisearch key and session secret in

@@ -586,3 +586,48 @@ describe("publishing and stock reach the listing and the search (QA, second roun
     assert.match(await card(), /В наявності/);
   });
 });
+
+describe("price overrides are applied by the owner only (owner's decision after the security review)", () => {
+  test("an editor can upload and preview an override file, but not apply it", async () => {
+    const editorName = `e2e-po-editor-${Date.now()}`;
+    const { hashPassword } = await import("../../src/lib/admin-auth");
+    const editor = await prisma.adminUser.create({
+      data: { username: editorName, passwordHash: hashPassword("editor-password-12"), role: "EDITOR" },
+    });
+    const overridesBefore = await prisma.priceOverride.count();
+    try {
+      const login = await fetch(`${BASE}/api/admin/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": `10.46.0.${Math.floor(Math.random() * 200) + 1}` },
+        body: JSON.stringify({ username: editorName, password: "editor-password-12" }),
+      });
+      const editorCookie = login.headers.getSetCookie().find((c) => c.startsWith("geberit_admin="))!.split(";")[0];
+
+      const { readFile } = await import("node:fs/promises");
+      const body = new FormData();
+      body.set("kind", "price_overrides");
+      body.set("file", new Blob([await readFile("test/fixtures/price_overrides_valid.csv")], { type: "text/csv" }), "po.csv");
+      const upload = await fetch(`${BASE}/api/admin/imports`, { method: "POST", headers: { cookie: editorCookie }, body, redirect: "manual" });
+      assert.equal(upload.status, 303);
+      const previewPath = upload.headers.get("location")!;
+      const id = previewPath.split("/").pop()!;
+
+      const preview = await (await fetch(BASE + previewPath, { headers: { cookie: editorCookie } })).text();
+      assert.match(preview, /застосовує лише власник/, "the editor is not told why");
+      assert.doesNotMatch(preview, />Застосувати<|>Підтвердити і застосувати</, "the editor is offered an apply button");
+
+      // The action refuses too — a Server Action is an endpoint like any other.
+      const ownerPreview = await get(previewPath);
+      const action = actionIdFor(ownerPreview, 'name="id"');
+      const form = new FormData();
+      form.set(action, "");
+      form.set("id", id);
+      const res = await fetch(BASE + previewPath, { method: "POST", headers: { cookie: editorCookie }, body: form, redirect: "manual" });
+      assert.match(res.headers.get("location") ?? "", /error=owner_only/);
+      assert.equal(await prisma.priceOverride.count(), overridesBefore, "an editor applied price overrides");
+    } finally {
+      await prisma.adminSession.deleteMany({ where: { userId: editor.id } });
+      await prisma.adminUser.delete({ where: { id: editor.id } });
+    }
+  });
+});

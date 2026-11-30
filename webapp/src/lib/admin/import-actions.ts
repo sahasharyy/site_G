@@ -10,7 +10,7 @@
 
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { getAdminSession } from "@/lib/admin-guard";
+import { getAdminSession, isOwner } from "@/lib/admin-guard";
 import { applyImport, applyPriceOverrides, logRejectedImport, restoreSnapshot } from "@/lib/import";
 import { searchSnapshotter } from "@/lib/admin/search-snapshot";
 import { discardStaged, readStaged, validateStaged } from "./import-run";
@@ -50,6 +50,13 @@ export async function confirmImportAction(form: FormData): Promise<void> {
     await logRejectedImport(prisma, result, { fileName: staged!.meta.fileName, attemptedBy: who });
     await discardStaged(id);
     redirect("/admin/imports?error=rejected");
+  }
+
+  // Price overrides change what a customer is quoted, like the EUR rate and
+  // clearing an override — owner-only, as those are (decided by the owner
+  // after the security review: an editor could upload and preview, not apply).
+  if (result.kind === "price_overrides" && !(await isOwner())) {
+    redirect(`/admin/imports/${id}?error=owner_only`);
   }
 
   try {

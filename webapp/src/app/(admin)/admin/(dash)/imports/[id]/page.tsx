@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { isOwner } from "@/lib/admin-guard";
 import { readStaged, validateStaged } from "@/lib/admin/import-run";
 import { confirmImportAction, discardImportAction } from "@/lib/admin/import-actions";
 import {
@@ -38,6 +39,8 @@ export default async function ImportPreviewPage(props: { params: Promise<{ id: s
 
   const rejected = result.verdict === "rejected";
   const needsConfirmation = result.verdict === "needs_confirmation";
+  // Price overrides are applied by the owner only (see confirmImportAction).
+  const ownerOnly = result.kind === "price_overrides" && !(await isOwner());
 
   return (
     <div>
@@ -195,7 +198,13 @@ export default async function ImportPreviewPage(props: { params: Promise<{ id: s
       )}
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        {!rejected && (
+        {!rejected && ownerOnly && (
+          <Notice kind="warn">
+            Цінові перевизначення застосовує лише власник. Файл перевірено — передайте його власнику або
+            відкиньте.
+          </Notice>
+        )}
+        {!rejected && !ownerOnly && (
           <form action={confirmImportAction}>
             <input type="hidden" name="id" value={id} />
             <button type="submit" className="btn" style={{ padding: "10px 20px" }}>

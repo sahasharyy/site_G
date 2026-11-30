@@ -243,8 +243,10 @@ jobs:
           docker run --rm --entrypoint sh geberit-web:ci -c \
             'found=$(find /app -path /app/node_modules -prune -o \( -name "*.eml" -o -name "*.csv" -o -name ".env*" -o -path "/app/test" \) -print); [ -z "$found" ] || { echo "$found"; exit 1; }'
 
+          # As docker-compose.yml runs it: exposed directly, no proxy in front.
           docker run -d --name web --network host \
             -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY -e ADMIN_SESSION_SECRET -e SITE_URL \
+            -e TRUSTED_PROXY_COUNT=0 \
             geberit-web:ci
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null http://127.0.0.1:3000/uk && break
@@ -255,6 +257,10 @@ jobs:
             echo "$code $path"
             [ "$code" = 200 ] || { docker logs web; exit 1; }
           done
+          # No startup complaint: the rate-limit address is configured, and the
+          # image really starts the server with peer-address.cjs preloaded.
+          if docker logs web 2>&1 | grep -F "[startup]"; then exit 1; fi
+
           # The container's own health check, as compose runs it.
           docker exec web node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 

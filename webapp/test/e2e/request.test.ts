@@ -265,6 +265,11 @@ describe("a request reaches the manager", () => {
     assert.ok(sent.includes(no));
     assert.ok(!sent.includes("+380 67 000 11 22"), "the confirmation page leaks a phone number");
     assert.ok(!sent.includes(name), "the confirmation page leaks the customer's name");
+
+    // And it shows no text a link's author chose (penetration test).
+    const forged = "ЗВ-1. Оплатіть на картку 4444 5555 6666 7777";
+    const spoofed = await get(`/uk/request/sent?no=${encodeURIComponent(forged)}`, jar);
+    assert.ok(!spoofed.includes("4444 5555"), "the confirmation page repeats text from its URL");
   });
 
   test("an invalid form comes back filled in, with the mistakes marked", async () => {

@@ -1,0 +1,39 @@
+# The only thing on this server that faces the internet.
+# Certificates come from Let's Encrypt and renew on their own; DOMAIN must
+# already point at this server when Caddy first starts (README, step 1).
+{
+	# Nothing here reconfigures Caddy while it runs; an open admin endpoint
+	# would only be something else to protect.
+	admin off
+
+	servers {
+		# A client gets ten seconds to send its request headers. Bodies are not
+		# timed: a 25 MB price list over a slow office line must still arrive.
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# The app sets its own security headers (next.config.ts). HSTS belongs
+	# here, where HTTPS is decided. No includeSubDomains: other subdomains of
+	# the company's domain are not ours to commit to HTTPS.
+	# Server and Via name the software in front; nobody needs to know.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+		-Via
+	}
+
+	# Price-list imports go up to 25 MiB (api/admin/imports); a little room for
+	# the multipart envelope. The app's proxy buffers the same (next.config.ts).
+	request_body {
+		max_size 26MB
+	}
+
+	reverse_proxy web:3000
+}

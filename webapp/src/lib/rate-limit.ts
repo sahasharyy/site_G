@@ -73,7 +73,19 @@ export class RateLimiter {
     }
   }
 
-  /** Testing seam; also used when an admin session is established. */
+  /** How many requests `key` has made in its current window. */
+  used(key: string, now: number = Date.now()): number {
+    const w = this.windows.get(key);
+    return w && w.resetAt > now ? w.count : 0;
+  }
+
+  /** Gives `n` requests back to `key`'s current window. */
+  refund(key: string, n: number, now: number = Date.now()): void {
+    const w = this.windows.get(key);
+    if (w && w.resetAt > now) w.count = Math.max(0, w.count - n);
+  }
+
+  /** Testing seam. */
   reset(key: string): void {
     this.windows.delete(key);
   }
@@ -86,16 +98,39 @@ export class RateLimiter {
 export const requestFormLimiter = new RateLimiter({ limit: 5, windowMs: 60_000 });
 
 /**
- * Ten failed sign-ins, then the address is refused (D1).
+ * Ten sign-in attempts that were not forgiven, then the address is refused (D1).
  *
- * Only **failures** are counted, and a success clears the counter, so someone
- * who mistypes their password twice and then gets it right is not one slip away
- * from being locked out of their own admin panel. The window is fifteen minutes
- * rather than one: a minute is no obstacle at all to a script, and a person who
- * has genuinely forgotten their password is not helped by retrying in sixty
- * seconds either.
+ * Every attempt is counted before the password is even hashed; a successful
+ * one then gives back its own attempt and that account's failures from that
+ * address (loginSucceeded), so someone who mistypes their password twice and
+ * then gets it right is not one slip away from being locked out of their own
+ * admin panel. The window is fifteen minutes rather than one: a minute is no
+ * obstacle at all to a script, and a person who has genuinely forgotten their
+ * password is not helped by retrying in sixty seconds either.
  */
 export const loginLimiter = new RateLimiter({ limit: 10, windowMs: 15 * 60_000 });
+
+/** Failed sign-ins per address and account: what a success may forgive. */
+const loginAccountFailures = new RateLimiter({ limit: Number.MAX_SAFE_INTEGER, windowMs: 15 * 60_000 });
+const accountKey = (ip: string, username: string) => `${ip}\u0000${username}`;
+
+/** Record a failed sign-in, after loginLimiter.check() has counted it. */
+export function loginFailed(ip: string, username: string, now: number = Date.now()): void {
+  loginAccountFailures.check(accountKey(ip, username), now);
+}
+
+/**
+ * A successful sign-in forgives itself and the failures made **for the same
+ * account** from this address — not the address's other failures. Clearing
+ * the whole address, as this once did, let anyone with an account of their own
+ * guess another's password without limit: nine guesses at the owner, one
+ * sign-in as themselves, and again (penetration test of the deployment kit).
+ */
+export function loginSucceeded(ip: string, username: string, now: number = Date.now()): void {
+  const key = accountKey(ip, username);
+  loginLimiter.refund(ip, loginAccountFailures.used(key, now) + 1, now);
+  loginAccountFailures.reset(key);
+}
 
 /**
  * How many reverse proxies of our own sit in front of the app.

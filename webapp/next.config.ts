@@ -52,6 +52,14 @@ const nextConfig: NextConfig = {
   // need src/app/global-not-found.tsx, or Next serves its own English 404.
   experimental: {
     globalNotFound: true,
+    // The proxy (src/proxy.ts) sees every request, and Next buffers at most
+    // this much of a body for it — 10 MB by default, past which the body the
+    // route receives is cut short. A price list over 10 MB then failed with
+    // "file" although the import route allows 25 MB (penetration test of the
+    // deployment kit). The route's 25 MiB plus the multipart envelope, the same
+    // ceiling Caddy enforces in front (deploy/Caddyfile). Server Actions keep
+    // their own 1 MB limit.
+    proxyClientMaxBodySize: "26mb",
   },
 };
 

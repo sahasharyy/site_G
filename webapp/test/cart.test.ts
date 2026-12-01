@@ -20,8 +20,15 @@ import {
   MAX_LINES,
   MAX_QTY,
 } from "../src/lib/cart/cookie";
-import { validateRequest, requestNumber } from "../src/lib/cart/request-form";
-import { RateLimiter, clientIp, clientIpConfigProblem } from "../src/lib/rate-limit";
+import { validateRequest, requestNumber, isRequestNumber } from "../src/lib/cart/request-form";
+import {
+  RateLimiter,
+  clientIp,
+  clientIpConfigProblem,
+  loginFailed,
+  loginLimiter,
+  loginSucceeded,
+} from "../src/lib/rate-limit";
 
 // ── The cookie ───────────────────────────────────────────────────────────────
 
@@ -209,6 +216,61 @@ describe("the request number", () => {
       const tail = requestNumber(new Date(), Math.random).split("-")[2];
       assert.ok(!/[IO01]/.test(tail), `ambiguous character in ${tail}`);
     }
+  });
+
+  test("the confirmation page recognises its own numbers and nothing else (penetration test)", () => {
+    for (let i = 0; i < 200; i++) assert.ok(isRequestNumber(requestNumber(new Date(), Math.random)));
+    for (const forged of [
+      "ЗВ-1. Оплатіть на картку 4444 5555 6666 7777",
+      "<script>alert(1)</script>",
+      "ЗВ-261201-BMFG ",
+      "ЗВ-261201-BMF0",
+      "ZV-261201-BMFG",
+      "ЗВ-261201-bmfg",
+      "",
+      undefined,
+    ]) {
+      assert.equal(isRequestNumber(forged), false, String(forged));
+    }
+  });
+});
+
+describe("sign-in attempts (penetration test of the deployment kit)", () => {
+  /** One attempt as the route makes it: counted first, then failed or succeeded. */
+  function attempt(ip: string, username: string, correct: boolean, now: number): boolean {
+    if (!loginLimiter.check(ip, now).allowed) return false;
+    if (correct) loginSucceeded(ip, username, now);
+    else loginFailed(ip, username, now);
+    return true;
+  }
+
+  test("signing in to one's own account does not buy more guesses at another's", () => {
+    const ip = "198.51.100.7";
+    const t = 5_000_000;
+    let guesses = 0;
+    for (let round = 0; round < 3; round++) {
+      for (let i = 0; i < 9; i++) if (attempt(ip, "admin", false, t)) guesses++;
+      attempt(ip, "editor1", true, t);
+    }
+    assert.equal(guesses, 10, "27 guesses were tried; only the first 10 may be answered");
+  });
+
+  test("a person who mistypes their own password and then gets it right starts afresh", () => {
+    const ip = "198.51.100.8";
+    const t = 5_000_000;
+    attempt(ip, "editor1", false, t);
+    attempt(ip, "editor1", false, t);
+    attempt(ip, "editor1", true, t);
+    assert.equal(loginLimiter.used(ip, t), 0);
+  });
+
+  test("a success forgives only its own account's failures", () => {
+    const ip = "198.51.100.9";
+    const t = 5_000_000;
+    for (let i = 0; i < 4; i++) attempt(ip, "admin", false, t);
+    attempt(ip, "editor1", false, t);
+    attempt(ip, "editor1", true, t);
+    assert.equal(loginLimiter.used(ip, t), 4, "the four failures at admin must remain");
   });
 });
 

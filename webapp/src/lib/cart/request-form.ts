@@ -180,3 +180,14 @@ export function requestNumber(now: Date = new Date(), random: () => number = Mat
   for (let i = 0; i < 4; i++) tail += alphabet[Math.floor(random() * alphabet.length)];
   return `ЗВ-${yy}${mm}${dd}-${tail}`;
 }
+
+/**
+ * Whether `value` has the shape requestNumber() produces. The confirmation
+ * page reads the number from its own URL, so anything else there was typed by
+ * someone: shown as is, it let a link on the shop's own domain say whatever its
+ * author wanted ("pay to card … or the request is cancelled") — penetration
+ * test of the deployment kit.
+ */
+export function isRequestNumber(value: string | undefined): value is string {
+  return typeof value === "string" && /^ЗВ-\d{6}-[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}$/.test(value);
+}

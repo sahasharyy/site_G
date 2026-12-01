@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { ADMIN_COOKIE, SESSION_TTL_MS, hashPassword, needsRehash, verifyPassword } from "@/lib/admin-auth";
 import { createSession } from "@/lib/admin-session";
-import { clientIp, loginLimiter } from "@/lib/rate-limit";
+import { clientIp, loginFailed, loginLimiter, loginSucceeded } from "@/lib/rate-limit";
 
 /**
  * Signing in (D1).
@@ -20,7 +20,8 @@ import { clientIp, loginLimiter } from "@/lib/rate-limit";
  *     password" are one answer, so this cannot be used to find out who has an
  *     account.
  *   - **It does not let the attempt be free.** Ten failures from one address
- *     inside the window and it stops answering.
+ *     inside the window and it stops answering — and signing in to another
+ *     account in between does not wipe them.
  */
 
 export async function POST(request: Request) {
@@ -59,12 +60,14 @@ export async function POST(request: Request) {
     : (verifyPassword(password, DUMMY_HASH), false);
 
   if (!user || !ok) {
+    loginFailed(ip, username);
     return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
   }
 
-  // A successful sign-in clears the counter, so a person who mistyped twice
-  // before getting it right does not carry those failures around.
-  loginLimiter.reset(ip);
+  // Forgives this account's own mistakes from this address — not the
+  // address's other failures, which once let an account holder guess another
+  // account's password without limit (see loginSucceeded).
+  loginSucceeded(ip, username);
 
   // A hash made at the old, cheaper cost is replaced now that the password is
   // known — the only moment it can be, since it is never stored.

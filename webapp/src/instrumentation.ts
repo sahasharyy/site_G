@@ -56,6 +56,10 @@ export async function register() {
     const { meiliKeyProblem } = await import("./lib/search/key-check");
     const keyProblem = await meiliKeyProblem(process.env.MEILI_HOST, process.env.MEILI_API_KEY);
     if (keyProblem) console.error(`\n[startup] ${keyProblem}\n`);
+
+    const { mailConfigProblem } = await import("./lib/mail");
+    const mailProblem = mailConfigProblem();
+    if (mailProblem) console.error(`\n[startup] ${mailProblem}\n`);
   }
 
   // Monitoring must not stop the shop from opening — but a DSN that is set and

@@ -1,0 +1,48 @@
+# Production on one server: HTTPS in front, the app itself not published.
+#
+# Layered over ../docker-compose.yml through COMPOSE_FILE, which install.sh
+# writes into .env — so every plain `docker compose …` command on the server
+# uses both files, and nobody has to remember the -f flags.
+#
+# Relative paths below are resolved from the project directory (webapp/), the
+# directory of the first file in COMPOSE_FILE.
+services:
+  web:
+    # The base file publishes 3000 for local use. Here nothing reaches the app
+    # except through the proxy: a published port would also bypass the
+    # firewall, because Docker writes its own iptables rules ahead of ufw's.
+    ports: !reset []
+    environment:
+      SITE_URL: https://${DOMAIN:?set DOMAIN in .env}
+      # Exactly one proxy of ours in front: Caddy. It discards whatever
+      # X-Forwarded-For a caller sends and writes the real peer, so the rate
+      # limits key on an address the caller cannot choose.
+      TRUSTED_PROXY_COUNT: "1"
+
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      # The Caddyfile is a mounted file, and a changed file is not a changed
+      # container to Compose: after a `git pull` the old configuration stayed
+      # in force. install.sh passes the file's hash here, so a different file
+      # means a different container, recreated by `up`.
+      CADDYFILE_SHA256: ${CADDYFILE_SHA256:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account. Losing this volume is harmless but
+      # re-issues certificates, and Let's Encrypt limits how often.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:

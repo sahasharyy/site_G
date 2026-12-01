@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dictionary, isLocale, localePath, type Locale } from "@/lib/locale";
+import { isRequestNumber } from "@/lib/cart/request-form";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,10 @@ export default async function RequestSentPage(props: {
   const t = dictionary(l);
 
   const raw = params.no;
-  const no = typeof raw === "string" ? raw : Array.isArray(raw) ? raw[0] : undefined;
+  const candidate = typeof raw === "string" ? raw : Array.isArray(raw) ? raw[0] : undefined;
+  // Only a number of our own format is shown; any other text in the URL was
+  // written by whoever made the link, and is dropped.
+  const no = isRequestNumber(candidate) ? candidate : undefined;
 
   return (
     <main style={{ maxWidth: 640, margin: "0 auto", padding: "60px 24px" }}>

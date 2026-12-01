@@ -123,3 +123,25 @@ export function mailer(): Mailer {
   const key = process.env.RESEND_API_KEY;
   return key ? new ResendMailer(key) : new DevInboxMailer();
 }
+
+/**
+ * What is wrong with the mail settings of a running shop, in a sentence for the
+ * operator — or null. Checked at startup in production (instrumentation.ts).
+ *
+ * Without a Resend key nothing fails: the request is saved and the admin panel
+ * shows it. That is exactly why it has to be said out loud — the shop looks
+ * fine while the manager waits for mail that is being written to a file.
+ */
+export function mailConfigProblem(env: Record<string, string | undefined> = process.env): string | null {
+  if (!env.RESEND_API_KEY) {
+    return (
+      "RESEND_API_KEY is not set: customer requests are saved and shown in the admin panel, " +
+      `but no email is sent — each one is written to ${env.DEV_INBOX_DIR ?? DEV_INBOX_DIR} instead.`
+    );
+  }
+  const missing = ["MANAGER_EMAIL", "MAIL_FROM"].filter((name) => !env[name]);
+  if (missing.length) {
+    return `${missing.join(" and ")} not set: requests would be sent to or from a @localhost address. Set ${missing.length > 1 ? "them" : "it"} in .env.`;
+  }
+  return null;
+}

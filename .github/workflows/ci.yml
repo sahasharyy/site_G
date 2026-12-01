@@ -262,6 +262,7 @@ jobs:
           docker run -d --name web --network host \
             -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY="$APP_KEY" -e ADMIN_SESSION_SECRET -e SITE_URL \
             -e TRUSTED_PROXY_COUNT=0 \
+            -e RESEND_API_KEY=re_ci_never_used -e MANAGER_EMAIL=manager@example.com -e MAIL_FROM=shop@example.com \
             geberit-web:ci
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null http://127.0.0.1:3000/uk && break
@@ -323,3 +324,54 @@ jobs:
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
           cache-from: type=gha
+
+  deploy:
+    name: Deploy rehearsal — install, then update
+    # deploy/install.sh as the owner will run it on a server, on a machine with
+    # nothing of ours on it: the real Dockerfile, the production compose file,
+    # Caddy in front. Only the server-wide part (packages, firewall, systemd
+    # timers) is skipped — a CI runner is not ours to firewall.
+    runs-on: ubuntu-24.04
+    needs: check
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: First install
+        run: |
+          set -eo pipefail
+          sudo DOMAIN=localhost MANAGER_EMAIL=manager@example.com deploy/install.sh --no-system 2>&1 | tee "$RUNNER_TEMP/install.log"
+          grep -q "https://localhost/uk answers 200" "$RUNNER_TEMP/install.log"
+          grep -q "Password:" "$RUNNER_TEMP/install.log"
+          # The secrets file is root's alone.
+          [ "$(sudo stat -c '%a %U' .env)" = "600 root" ]
+
+      - name: Only the proxy faces the network
+        run: |
+          set -eo pipefail
+          # The app's own port is not published; HTTP redirects to HTTPS; HSTS.
+          if curl -s -o /dev/null --max-time 5 http://127.0.0.1:3000/; then echo "port 3000 is open"; exit 1; fi
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/uk)" = 308 ]
+          curl -skI https://localhost/uk | grep -qi '^strict-transport-security: max-age='
+          # Database and search answer on loopback only (for the SSH tunnel).
+          sudo docker compose ps --format '{{.Service}} {{.Ports}}' | tee "$RUNNER_TEMP/ports"
+          if grep -E '^(db|search) .*0\.0\.0\.0' "$RUNNER_TEMP/ports"; then exit 1; fi
+          # The rate limits see the caller, not a forged header.
+          sudo docker compose exec -T web printenv TRUSTED_PROXY_COUNT | grep -qx 1
+
+      - name: Update — backs up first, prints no password
+        run: |
+          set -eo pipefail
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/private.pem"
+          openssl pkey -in "$RUNNER_TEMP/private.pem" -pubout -out backup-public.pem
+          sudo deploy/install.sh --no-system --no-build 2>&1 | tee "$RUNNER_TEMP/update.log"
+          grep -q "Backing up before changing anything" "$RUNNER_TEMP/update.log"
+          grep -q "geberit-.*\.dump" "$RUNNER_TEMP/update.log"
+          if grep -q "Password:" "$RUNNER_TEMP/update.log"; then exit 1; fi
+          grep -q "https://localhost/uk answers 200" "$RUNNER_TEMP/update.log"
+
+      - name: Logs
+        if: failure()
+        run: sudo docker compose logs --no-color | tail -200

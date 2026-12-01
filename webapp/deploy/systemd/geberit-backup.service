@@ -1,0 +1,9 @@
+[Unit]
+Description=Geberit store: database backup (dump, test restore, encrypted copy off the server)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+ExecStart=/usr/bin/docker compose run --rm backup

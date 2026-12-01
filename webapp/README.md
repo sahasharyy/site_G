@@ -38,7 +38,7 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 343 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 351 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
@@ -517,6 +517,38 @@ Decided by the owner afterwards, and done:
   successful sign-in. Every check does the same work — one hash at each
   cost — so the time of an answer does not tell which usernames exist.
 
+### Penetration test of the production stack
+
+`deploy/install.sh` brought the stack up as on a server (Caddy, HTTPS, the
+app unpublished) and it was attacked from a separate container that reached
+it only over the network. Found and fixed:
+
+- **A successful sign-in no longer wipes the address's failures.** It did, so
+  anyone with an account of their own could guess the owner's password
+  without limit — nine guesses, one sign-in as themselves, again. A success
+  now forgives itself and *its own account's* failures only; 27 attempts so
+  made get 10 answers.
+- **The confirmation page shows only a real request number.** It printed any
+  `?no=` text, so a link on the shop's own domain could say "pay to card …".
+- **Price lists between 10 and 25 MB upload.** Next buffers at most 10 MB of a
+  body for the proxy and cut the rest; `proxyClientMaxBodySize` is now the
+  route's own ceiling, the same as Caddy's.
+- **`docker-compose.yml` passes the mail, monitoring and media settings to the
+  app.** It passed none, and requests were written to a file in the container
+  instead of being emailed; production now also says at startup when mail is
+  not configured.
+
+Held: only 80/443 answer (database, search, the app's port and Caddy's admin
+are closed); TLS 1.2+ only; foreign `Host` never reaches the app; forged
+`X-Forwarded-For` / `X-Real-IP` / peer headers do not move the rate limits;
+`x-middleware-subrequest` does not skip the proxy; admin Server Actions are
+unreachable from public routes and refuse editors where they are owner-only;
+an editor cannot list, create, promote or reset users; a password change ends
+the old session; forged cookies, cross-site and form-encoded writes are
+refused; stored and reflected markup stays text in the shop and the admin;
+customer email cannot add mail headers; path traversal, the image optimiser
+and oversized queries go nowhere; bodies over 26 MB are cut off at Caddy.
+
 ## Docker
 
 ```bash
@@ -529,6 +561,12 @@ export MEILI_API_KEY=$(docker compose run --rm -e MEILI_HOST=http://search:7700 
   -e MEILI_MASTER_KEY migrate npm run -s meili:key | sed -n 's/^MEILI_API_KEY="\(.*\)"$/\1/p')
 docker compose up --build          # http://localhost:3000
 ```
+
+**On a real server, use `deploy/install.sh` instead** — HTTPS through Caddy, the app's port
+unpublished, a firewall, nightly backups and personal-data erasure as systemd timers, secrets
+generated on the server. The procedure, in Ukrainian for the owner, is in
+[`deploy/README.md`](deploy/README.md); the `deploy` job in CI runs it on a clean machine —
+first install, then an update — on every push.
 
 Compose brings up four services: `db` (PostgreSQL 16), `search` (Meilisearch), `migrate`
 (one-shot) and `web`. `web` waits for `db` and `search` to pass their health checks and for

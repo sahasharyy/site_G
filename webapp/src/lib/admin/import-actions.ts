@@ -15,6 +15,32 @@ import { applyImport, applyPriceOverrides, logRejectedImport, restoreSnapshot } 
 import { searchSnapshotter } from "@/lib/admin/search-snapshot";
 import { discardStaged, readStaged, validateStaged } from "./import-run";
 
+/**
+ * Rebuild the search index from the catalogue just written.
+ *
+ * The listing, the category pages and search are served from the index, so an
+ * applied import that left it alone left them quoting the old prices, stock
+ * and positions — and listing positions the import had unpublished, whose
+ * pages then answered 404 — until someone rebuilt it by hand (load test of the
+ * deployment kit: 4 000 prices raised, the catalogue still showed the old
+ * ones). Built aside and swapped in, so the storefront never sees a half-built
+ * index; about 2.5 s for 4 000 positions.
+ *
+ * The catalogue is the system of record: if search is unreachable the import
+ * still stands, and the panel says the index must be rebuilt.
+ */
+async function refreshSearch(): Promise<boolean> {
+  try {
+    const { searchClient } = await import("@/lib/search/client");
+    const { reindexAll } = await import("@/lib/search/sync");
+    await reindexAll(prisma, searchClient());
+    return true;
+  } catch (error) {
+    console.error("[import] applied, but the search index was not rebuilt:", error);
+    return false;
+  }
+}
+
 async function actor(role?: "OWNER"): Promise<string> {
   const session = await getAdminSession();
   if (!session) throw new Error("not signed in");
@@ -72,8 +98,12 @@ export async function confirmImportAction(form: FormData): Promise<void> {
         fileName: staged!.meta.fileName,
         confirmedBy: who,
         search: await searchSnapshotter(),
-        // A 4 000-row catalogue does not fit in Prisma's five-second default.
-        timeoutMs: 120_000,
+        // A 4 000-row catalogue does not fit in Prisma's five-second default,
+        // and with the storefront under load a feed that changes every price
+        // took 109 s on two cores (load test) — Prisma prepares each query on
+        // the same thread that renders pages. Ten minutes covers the worst
+        // case; storefront reads are not blocked by the transaction meanwhile.
+        timeoutMs: 600_000,
       });
     }
   } catch (error) {
@@ -82,7 +112,7 @@ export async function confirmImportAction(form: FormData): Promise<void> {
   }
 
   await discardStaged(id);
-  redirect("/admin/imports?saved=applied");
+  redirect((await refreshSearch()) ? "/admin/imports?saved=applied" : "/admin/imports?saved=applied&search=stale");
 }
 
 /** Throw away a preview without applying it. */

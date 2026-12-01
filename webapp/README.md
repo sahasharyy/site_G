@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 351 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 356 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 110 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 111 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -548,6 +548,61 @@ the old session; forged cookies, cross-site and form-encoded writes are
 refused; stored and reflected markup stays text in the shop and the admin;
 customer email cannot add mail headers; path traversal, the image optimiser
 and oversized queries go nowhere; bodies over 26 MB are cut off at Caddy.
+
+### Load test of the production stack
+
+The stack as `deploy/install.sh` runs it, pinned to **2 CPUs and ~4 GB** (a
+small VPS), with a **4 000-position catalogue** imported through the admin
+panel, loaded over HTTPS through Caddy with a realistic mix (35 % product
+pages, 20 % listings with filters and pages, 15 % search, categories, home,
+static files; three languages; compressed).
+
+| clients at once | pages/s | median | 99th percentile | errors |
+|---|---|---|---|---|
+| 10 | 45 | 0.23 s | 0.42 s | 0 |
+| 25 | 49 | 0.51 s | 0.86 s | 0 |
+| 50 | 49 | 1.0 s | 1.4 s | 0 |
+| 100 | 51 | 1.9 s | 2.5 s | 0 |
+| 200 | 54 | 3.7 s | 4.2 s | 0 |
+
+About **50 pages a second** — 180 000 an hour; a visitor reading a page every
+20–30 s, that is a thousand or more people on the site at once. Five minutes
+at 50 clients: 16 375 pages, no errors, memory flat at ~450 MB. The limit is
+the app's single Node thread rendering pages (a listing costs ~30 ms of CPU,
+a product page ~17 ms); PostgreSQL used 17 % of a core, Meilisearch 10 %,
+Caddy 7 %.
+
+Found and fixed:
+- **Under overload the app ran out of memory and restarted** (50 clients for
+  three minutes; 290 requests got 502). Every page being rendered holds its
+  whole React payload; dozens at once exhausted the heap. Caddy now lets at
+  most 16 requests into the app and queues the rest — the same load is served
+  in full, memory stays flat, and the slowest replies are three times faster.
+  The app's memory is also bounded explicitly (`WEB_MEMORY`, `WEB_HEAP_MB`),
+  so it cannot push the database into swap.
+- **Caddy saw every client as Docker's gateway** behind a published port
+  (always so for IPv6 visitors), and the rate limits counted everyone as one
+  caller. Caddy runs on the host network now and reads the real address; the
+  app listens on loopback only. IPv6 callers are counted per /64. CI checks
+  that two clients are told apart.
+- **An applied import did not update the search index.** The listing, the
+  categories and search kept the old prices and stock, and listed positions
+  the import had unpublished (their pages answered 404). The index is now
+  rebuilt — aside, then swapped — after every applied import (~2.5 s).
+- **A full price list under load outran its transaction** (121 s > 120 s,
+  rolled back). Unchanged rows are no longer rewritten and queries go in
+  batches: a 4 000-position feed with 10 % of prices changed applies in 22 s
+  with 50 clients on the site (3 s for an unchanged feed when idle); the limit
+  is now ten minutes for the worst case (every price changed at peak: ~110 s).
+- **The fallback mail folder lost messages** written in the same millisecond;
+  100 requests sent at once by 20 customers are now 100 saved, 200 messages,
+  the sixth request from one address refused — with the storefront's 99th
+  percentile unchanged at under a second.
+
+Not done, and worth doing if traffic grows: inline styles are half of every
+page's bytes and much of its render time (moving them to CSS would cut both);
+a second app process on another core gave +31 % (68 pages/s) for ~400 MB more.
+
 
 ## Docker
 

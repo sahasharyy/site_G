@@ -51,6 +51,12 @@ export default async function ImportsPage(props: {
       </PageTitle>
 
       {params.saved === "applied" && <Notice kind="ok">Файл застосовано.</Notice>}
+      {params.search === "stale" && (
+        <Notice kind="error">
+          Пошуковий індекс не оновився: каталог і пошук показують дані до імпорту. Перебудуйте його командою{" "}
+          <code>docker compose run --rm migrate npm run reindex</code>.
+        </Notice>
+      )}
       {params.saved === "discarded" && <Notice kind="ok">Попередній перегляд відкинуто.</Notice>}
       {params.saved === "rolledback" && (
         <Notice kind="ok">Відкат виконано — база й пошуковий індекс повернені разом.</Notice>

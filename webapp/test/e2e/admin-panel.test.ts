@@ -631,3 +631,86 @@ describe("price overrides are applied by the owner only (owner's decision after 
     }
   });
 });
+
+describe("an applied import reaches the catalogue and the search (load test of the deployment kit)", () => {
+  // The listing, category pages and search are served from the index. An
+  // applied import once left it alone: 4 000 prices raised, the catalogue still
+  // quoted the old ones, and positions the import had unpublished stayed
+  // listed with pages that answered 404.
+  const ARTICLE = "111.300.00.5";
+  const UNIT_FILE = { PIECE: "шт", SET: "компл", METRE: "м", PACK: "упак" } as const;
+  const LIFE_FILE = { ACTIVE: "active", DISCONTINUED: "discontinued", REPLACED: "replaced" } as const;
+  let originalPrice = "";
+
+  /** The whole catalogue as a feed — so nothing goes missing — with one price set. */
+  async function feed(price: string): Promise<string> {
+    const products = await prisma.product.findMany({ include: { stock: true }, orderBy: { article: "asc" } });
+    const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
+    const rows = products.map((p) => {
+      const kyiv = p.stock.find((s) => s.warehouse === "KYIV");
+      const transit = p.stock.find((s) => s.warehouse === "TRANSIT");
+      return [
+        q(p.article),
+        q(p.nameUk),
+        p.article === ARTICLE ? price : p.priceEur.toFixed(2),
+        "1",
+        String(kyiv?.qty ?? 0),
+        String(transit?.qty ?? 0),
+        q(day(kyiv?.eta ?? transit?.eta)),
+        q(LIFE_FILE[p.lifecycle]),
+        q(p.replacedByArticle ?? ""),
+        q(UNIT_FILE[p.unit]),
+        q(day(p.feedUpdatedAt) || "2026-08-14"),
+      ].join(";");
+    });
+    const header = ["article", "name_uk", "price_eur", "vat_included", "stock_kyiv", "stock_transit", "eta", "lifecycle", "replaced_by", "unit", "updated_at"];
+    return `﻿${header.map(q).join(";")}\r\n${rows.join("\r\n")}\r\n"#EOF";${rows.length}\r\n`;
+  }
+
+  async function applyProducts(csv: string): Promise<string> {
+    const body = new FormData();
+    body.set("kind", "products");
+    body.set("file", new Blob([csv], { type: "text/csv" }), "products.csv");
+    const upload = await fetch(`${BASE}/api/admin/imports`, { method: "POST", headers: { cookie }, body, redirect: "manual" });
+    const preview = upload.headers.get("location") ?? "";
+    assert.match(preview, /^\/admin\/imports\/[0-9a-f-]{36}$/, "the upload did not lead to a preview");
+    const html = await get(preview);
+    const form = (html.match(/<form\b[\s\S]*?<\/form>/g) ?? []).find((f) => /застосувати<\/button>/i.test(f));
+    assert.ok(form, "the preview offers no way to apply — was the file rejected?");
+    const action = form.match(/name="(\$ACTION_ID_[^"]+)"/)![1];
+    const id = form.match(/name="id" value="([^"]+)"/)![1];
+    const res = await post(preview, { [action]: "", id });
+    return res.headers.get("location") ?? "";
+  }
+
+  async function indexedPrice(): Promise<number> {
+    const res = await fetch(`${process.env.MEILI_HOST}/indexes/products/search`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${process.env.MEILI_API_KEY}` },
+      body: JSON.stringify({ q: ARTICLE, limit: 5 }),
+    });
+    // The base price: another suite may have left a manual override on this
+    // position, and the effective price would then be the override's.
+    const hits = ((await res.json()) as { hits: { article: string; priceEurBase: number }[] }).hits;
+    const hit = hits.find((h) => h.article === ARTICLE);
+    assert.ok(hit, `${ARTICLE} is not in the search index`);
+    return hit.priceEurBase;
+  }
+
+  before(async () => {
+    const p = await prisma.product.findUniqueOrThrow({ where: { article: ARTICLE } });
+    originalPrice = p.priceEur.toFixed(2);
+  });
+
+  after(async () => {
+    if (originalPrice) await applyProducts(await feed(originalPrice));
+  });
+
+  test("a new price in the feed is the price the search index serves", async () => {
+    const raised = (Number(originalPrice) + 11.11).toFixed(2);
+    const location = await applyProducts(await feed(raised));
+    assert.equal(location, "/admin/imports?saved=applied");
+    assert.equal(await indexedPrice(), Number(raised), "the catalogue still serves the price from before the import");
+  });
+});

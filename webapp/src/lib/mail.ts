@@ -20,6 +20,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 
 export interface Message {
   to: string;
@@ -54,7 +55,11 @@ export class DevInboxMailer implements Mailer {
     await mkdir(/*turbopackIgnore: true*/ this.dir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const safeTo = message.to.replace(/[^a-zA-Z0-9@._-]/g, "_");
-    const path = join(/*turbopackIgnore: true*/ this.dir, `${stamp}-${safeTo}.eml`);
+    // A random tail: two requests in the same millisecond to the same address
+    // wrote the same file name, and one message silently replaced the other
+    // (load test: 100 requests in a burst, 196 of 200 messages on disk).
+    const tail = randomBytes(4).toString("hex");
+    const path = join(/*turbopackIgnore: true*/ this.dir, `${stamp}-${tail}-${safeTo}.eml`);
 
     const eml = [
       `From: ${fromAddress()}`,

@@ -25,6 +25,7 @@ import {
   RateLimiter,
   clientIp,
   clientIpConfigProblem,
+  limitKey,
   loginFailed,
   loginLimiter,
   loginSucceeded,
@@ -232,6 +233,29 @@ describe("the request number", () => {
     ]) {
       assert.equal(isRequestNumber(forged), false, String(forged));
     }
+  });
+});
+
+describe("what a rate limit counts under (load test of the deployment kit)", () => {
+  test("an IPv4 address is itself", () => {
+    assert.equal(limitKey("203.0.113.9"), "203.0.113.9");
+    assert.equal(limitKey("::ffff:203.0.113.9"), "203.0.113.9");
+  });
+
+  test("every address in one IPv6 /64 is one caller", () => {
+    const keys = new Set(
+      ["2001:db8:1:2::1", "2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:0db8:0001:0002:0:0:0:ffff", "2001:DB8:1:2::9%eth0"].map(limitKey),
+    );
+    assert.deepEqual([...keys], ["2001:db8:1:2::/64"]);
+  });
+
+  test("another /64 is another caller", () => {
+    assert.notEqual(limitKey("2001:db8:1:2::1"), limitKey("2001:db8:1:3::1"));
+    assert.equal(limitKey("::1"), "0:0:0:0::/64");
+  });
+
+  test("what does not parse is counted as given", () => {
+    for (const odd of ["unknown", "1:2:3", "1::2::3", "zzzz::1", "64:ff9b::1.2.3.4"]) assert.equal(limitKey(odd), odd);
   });
 });
 

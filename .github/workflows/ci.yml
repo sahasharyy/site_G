@@ -351,8 +351,11 @@ jobs:
       - name: Only the proxy faces the network
         run: |
           set -eo pipefail
-          # The app's own port is not published; HTTP redirects to HTTPS; HSTS.
-          if curl -s -o /dev/null --max-time 5 http://127.0.0.1:3000/; then echo "port 3000 is open"; exit 1; fi
+          # The app answers on loopback only (for Caddy), never on an address
+          # another machine could reach; HTTP redirects to HTTPS; HSTS.
+          [ "$(sudo docker compose port web 3000)" = "127.0.0.1:3000" ]
+          bridge=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          if curl -s -o /dev/null --max-time 5 "http://$bridge:3000/"; then echo "port 3000 answers on $bridge"; exit 1; fi
           [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/uk)" = 308 ]
           curl -skI https://localhost/uk | grep -qi '^strict-transport-security: max-age='
           # Database and search answer on loopback only (for the SSH tunnel).
@@ -360,6 +363,25 @@ jobs:
           if grep -E '^(db|search) .*0\.0\.0\.0' "$RUNNER_TEMP/ports"; then exit 1; fi
           # The rate limits see the caller, not a forged header.
           sudo docker compose exec -T web printenv TRUSTED_PROXY_COUNT | grep -qx 1
+
+      - name: The rate limits tell callers apart
+        run: |
+          set -eo pipefail
+          # Two clients at two addresses. Behind a published port Caddy saw both
+          # as Docker's gateway, so one client's ten wrong passwords locked out
+          # the other; on the host network each is itself (load test).
+          gw=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          login() {
+            docker exec "$1" curl -sk -o /dev/null -w '%{http_code}' --resolve "localhost:443:$gw" \
+              -X POST https://localhost/api/admin/login -H 'content-type: application/json' \
+              -H 'origin: https://localhost' --data '{"username":"admin","password":"wrong-password"}'
+          }
+          docker run -d --rm --name client-a --entrypoint sleep curlimages/curl:8.11.1 300 >/dev/null
+          docker run -d --rm --name client-b --entrypoint sleep curlimages/curl:8.11.1 300 >/dev/null
+          for i in $(seq 1 11); do last=$(login client-a); done
+          echo "client a, 11th attempt: $last"; [ "$last" = 429 ]
+          other=$(login client-b); echo "client b, first attempt: $other"; [ "$other" = 401 ]
+          docker stop client-a client-b >/dev/null
 
       - name: Update — backs up first, prints no password
         run: |

@@ -18,7 +18,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { mailer } from "@/lib/mail";
-import { clientIp, requestFormLimiter } from "@/lib/rate-limit";
+import { clientIp, limitKey, requestFormLimiter } from "@/lib/rate-limit";
 import { isLocale, localePath, DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 import { readCart, writeCart } from "./cookie";
 import { FIELD_MAX, validateRequest, type FieldErrors } from "./request-form";
@@ -60,7 +60,8 @@ export async function submitRequestAction(form: FormData): Promise<void> {
     typeof rawLocale === "string" && isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
   const formPath = localePath(locale, "request");
 
-  const ip = clientIp(await headers());
+  // Counted per subscriber: an IPv6 caller per /64 (see limitKey).
+  const ip = limitKey(clientIp(await headers()));
   if (!requestFormLimiter.check(ip).allowed) {
     await setFlash({ errors: { cart: "rate_limited" }, values: echo(form) });
     redirect(formPath);

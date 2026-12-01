@@ -1,4 +1,5 @@
-# Production on one server: HTTPS in front, the app itself not published.
+# Production on one server: HTTPS in front, the app reachable only from the
+# server itself.
 #
 # Layered over ../docker-compose.yml through COMPOSE_FILE, which install.sh
 # writes into .env — so every plain `docker compose …` command on the server
@@ -8,24 +9,36 @@
 # directory of the first file in COMPOSE_FILE.
 services:
   web:
-    # The base file publishes 3000 for local use. Here nothing reaches the app
-    # except through the proxy: a published port would also bypass the
-    # firewall, because Docker writes its own iptables rules ahead of ufw's.
-    ports: !reset []
+    # Loopback only, for Caddy on the host network (below). The base file
+    # publishes 3000 on every interface for local use; a public port would
+    # also bypass the firewall, because Docker writes its own iptables rules
+    # ahead of ufw's.
+    ports: !override
+      - "127.0.0.1:3000:3000"
     environment:
       SITE_URL: https://${DOMAIN:?set DOMAIN in .env}
       # Exactly one proxy of ours in front: Caddy. It discards whatever
       # X-Forwarded-For a caller sends and writes the real peer, so the rate
       # limits key on an address the caller cannot choose.
       TRUSTED_PROXY_COUNT: "1"
+      # A bounded heap (load test): left to itself Node sizes its heap from
+      # the machine and, on a 4 GB server, could grow far enough to push the
+      # database into swap. Under the load test the app settled at ~450 MB.
+      NODE_OPTIONS: --max-old-space-size=${WEB_HEAP_MB:-640}
+    mem_limit: ${WEB_MEMORY:-1g}
 
   proxy:
     image: caddy:2.10-alpine
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+    # On the host's own network, not behind a published port (load test of the
+    # deployment kit). Through Docker's port forwarding Caddy saw every client
+    # as the bridge gateway (172.18.0.1) wherever the userland proxy carries
+    # the connection — always for IPv6 visitors — and the rate limits then
+    # counted all of them as one caller: five requests a minute for every
+    # customer together, ten wrong passwords from anyone locking out every
+    # admin. Here Caddy reads the real address off the socket. It listens on
+    # 80 and 443, which the firewall (install.sh) allows.
+    network_mode: host
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
       # The Caddyfile is a mounted file, and a changed file is not a changed

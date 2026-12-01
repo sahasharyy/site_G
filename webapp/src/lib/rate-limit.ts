@@ -182,6 +182,33 @@ export function clientIp(headers: Headers, trustedProxies: number = TRUSTED_PROX
   return peer ?? "unknown";
 }
 
+/**
+ * The key a limit counts under, for an address from clientIp().
+ *
+ * An IPv4 address is one subscriber. An IPv6 subscriber is normally handed a
+ * whole /64 and may use any address in it, so counting per address would give
+ * one caller 2^64 fresh buckets. IPv6 is counted per /64 — which became a real
+ * question once Caddy was moved onto the host network and real IPv6 addresses
+ * reached the app (load test of the deployment kit). Anything that does not
+ * parse is counted as given.
+ */
+export function limitKey(ip: string): string {
+  const address = ip.split("%")[0];
+  if (!address.includes(":")) return address;
+  const mapped = address.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+  if (mapped) return mapped[1];
+  if (address.includes(".")) return address;
+  const halves = address.toLowerCase().split("::");
+  if (halves.length > 2) return address;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return address;
+  const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill("0"), ...tail];
+  if (!groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return address;
+  return `${groups.slice(0, 4).map((g) => Number.parseInt(g, 16).toString(16)).join(":")}::/64`;
+}
+
 /** Set by peer-address.cjs on every request; see that file. */
 export const PEER_HEADER = "x-geberit-peer";
 

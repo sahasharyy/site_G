@@ -7,7 +7,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { mailConfigProblem } from "../src/lib/mail";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { DevInboxMailer, mailConfigProblem } from "../src/lib/mail";
 
 const full = {
   RESEND_API_KEY: "re_x",
@@ -37,5 +41,20 @@ describe("mail settings at startup", () => {
       mailConfigProblem({ RESEND_API_KEY: "re_x" }) ?? "",
       /^MANAGER_EMAIL and MAIL_FROM not set.*Set them/,
     );
+  });
+});
+
+describe("the dev inbox (load test)", () => {
+  test("messages to one address in the same instant are all kept", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "inbox-"));
+    try {
+      const mailer = new DevInboxMailer(dir);
+      await Promise.all(
+        Array.from({ length: 20 }, (_, i) => mailer.send({ to: "manager@example.com", subject: `#${i}`, text: "x" })),
+      );
+      assert.equal((await readdir(dir)).length, 20);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

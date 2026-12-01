@@ -71,17 +71,49 @@ const int = (v: string) => {
   return Number.isFinite(n) ? Math.trunc(n) : 0;
 };
 
+/**
+ * Queries a chunk at a time, the chunk's queries sent together.
+ *
+ * One query at a time meant one round trip per query through the event loop,
+ * and with the storefront under load each reply waited behind page renders:
+ * 4 000 positions — some 12 000 queries — took 121 s and the transaction
+ * expired (load test of the deployment kit). Sent together, a chunk's replies
+ * arrive and are handled in a handful of loop turns. Inside a transaction they
+ * still run on its one connection, in order; if one fails, PostgreSQL refuses
+ * the rest and the whole transaction rolls back, as before.
+ */
+const CHUNK = 200;
+async function inChunks<T>(items: readonly T[], fn: (item: T) => Promise<unknown>): Promise<void> {
+  for (let i = 0; i < items.length; i += CHUNK) {
+    await Promise.all(items.slice(i, i + CHUNK).map(fn));
+  }
+}
+
 // ── products ─────────────────────────────────────────────────────────────────
 
 async function applyProducts(db: Db, rows: ParsedRow[]) {
-  let created = 0;
-  let updated = 0;
-
-  const existing = await db.product.findMany({ select: { id: true, article: true, slug: true } });
+  const existing = await db.product.findMany({
+    select: {
+      id: true,
+      article: true,
+      slug: true,
+      nameUk: true,
+      priceEur: true,
+      lifecycle: true,
+      replacedByArticle: true,
+      unit: true,
+      feedUpdatedAt: true,
+      missingInFeed: true,
+      missingFeedCount: true,
+      stock: { select: { warehouse: true, qty: true, eta: true } },
+    },
+  });
   const byArticle = new Map(existing.map((p) => [p.article, p]));
   const takenSlugs = new Set(existing.map((p) => p.slug));
 
-  for (const row of rows) {
+  // Everything that depends on file order — new slugs above all — is decided
+  // here, before a single query is sent.
+  const plan = rows.map((row) => {
     const v = row.values;
     const prev = byArticle.get(row.article);
 
@@ -99,45 +131,71 @@ async function applyProducts(db: Db, rows: ParsedRow[]) {
       missingFeedCount: 0,
     };
 
-    let productId: string;
-
-    if (prev) {
-      await db.product.update({ where: { id: prev.id }, data: automatic });
-      productId = prev.id;
-      updated++;
-    } else {
-      // The slug is generated here, once, and never recomputed: renaming a
-      // product must not move its URL (contract §3).
-      const slug = disambiguate(buildProductSlug(row.article, automatic.nameUk), takenSlugs);
+    // The slug is generated here, once, and never recomputed: renaming a
+    // product must not move its URL (contract §3).
+    let slug: string | null = null;
+    if (!prev) {
+      slug = disambiguate(buildProductSlug(row.article, automatic.nameUk), takenSlugs);
       takenSlugs.add(slug);
-      const p = await db.product.create({
+    }
+
+    const eta = date(v.eta);
+    const stock = (
+      [
+        ["KYIV", int(v.stock_kyiv)],
+        ["TRANSIT", int(v.stock_transit)],
+      ] as const
+    ).filter(([warehouse, qty]) => {
+      // A row that already says this is not written again.
+      const held = prev?.stock.find((s) => s.warehouse === warehouse);
+      return !held || held.qty !== qty || !sameDay(held.eta, eta);
+    });
+
+    return {
+      article: row.article,
+      prevId: prev?.id ?? null,
+      // A daily feed repeats most positions unchanged; writing them anyway was
+      // most of an import's time, and under storefront load an import of
+      // 4 000 positions outran its transaction (load test).
+      changed: !prev || !sameProduct(prev, automatic),
+      slug,
+      automatic,
+      eta,
+      stock,
+    };
+  });
+
+  await inChunks(plan, async (p) => {
+    let productId: string;
+    if (p.prevId) {
+      if (p.changed) await db.product.update({ where: { id: p.prevId }, data: p.automatic });
+      productId = p.prevId;
+    } else {
+      const created = await db.product.create({
         data: {
-          article: row.article,
-          articleNormalized: normalizeArticle(row.article),
-          slug,
-          ...automatic,
+          article: p.article,
+          articleNormalized: normalizeArticle(p.article),
+          slug: p.slug!,
+          ...p.automatic,
           // isPublished is not set: it defaults to false, and a new position
           // stays invisible until a human looks at it.
         },
         select: { id: true },
       });
-      productId = p.id;
-      created++;
+      productId = created.id;
     }
 
     // Stock is replaced wholesale — the feed is authoritative for quantities.
-    const eta = date(v.eta);
-    for (const [warehouse, qty] of [
-      ["KYIV", int(v.stock_kyiv)],
-      ["TRANSIT", int(v.stock_transit)],
-    ] as const) {
-      await db.stock.upsert({
-        where: { productId_warehouse: { productId, warehouse } },
-        create: { productId, warehouse, qty, eta },
-        update: { qty, eta },
-      });
-    }
-  }
+    await Promise.all(
+      p.stock.map(([warehouse, qty]) =>
+        db.stock.upsert({
+          where: { productId_warehouse: { productId, warehouse } },
+          create: { productId, warehouse, qty, eta: p.eta },
+          update: { qty, eta: p.eta },
+        })
+      )
+    );
+  });
 
   // Full-snapshot semantics: whatever the feed did not mention is missing.
   // Unpublished, counted, flagged for review at three — but never deleted.
@@ -146,8 +204,8 @@ async function applyProducts(db: Db, rows: ParsedRow[]) {
     where: { article: { notIn: present } },
     select: { id: true, missingFeedCount: true },
   });
-  for (const m of missingRows) {
-    await db.product.update({
+  await inChunks(missingRows, (m) =>
+    db.product.update({
       where: { id: m.id },
       data: {
         missingInFeed: true,
@@ -156,10 +214,48 @@ async function applyProducts(db: Db, rows: ParsedRow[]) {
         // only ever clear it: nothing here can publish a position.
         isPublished: false,
       },
-    });
-  }
+    })
+  );
 
-  return { created, updated, missing: missingRows.length };
+  const updated = plan.filter((p) => p.prevId).length;
+  return { created: plan.length - updated, updated, missing: missingRows.length };
+}
+
+function sameDay(a: Date | null, b: Date | null): boolean {
+  return (a?.getTime() ?? null) === (b?.getTime() ?? null);
+}
+
+/** Whether the feed's columns already hold exactly these values. */
+function sameProduct(
+  prev: {
+    nameUk: string;
+    priceEur: { toFixed(digits: number): string };
+    lifecycle: string;
+    replacedByArticle: string | null;
+    unit: string;
+    feedUpdatedAt: Date | null;
+    missingInFeed: boolean;
+    missingFeedCount: number;
+  },
+  next: {
+    nameUk: string;
+    priceEur: string;
+    lifecycle: string;
+    replacedByArticle: string | null;
+    unit: string;
+    feedUpdatedAt: Date | null;
+  }
+): boolean {
+  return (
+    prev.nameUk === next.nameUk &&
+    prev.priceEur.toFixed(2) === Number(next.priceEur).toFixed(2) &&
+    prev.lifecycle === next.lifecycle &&
+    prev.replacedByArticle === next.replacedByArticle &&
+    prev.unit === next.unit &&
+    sameDay(prev.feedUpdatedAt, next.feedUpdatedAt) &&
+    !prev.missingInFeed &&
+    prev.missingFeedCount === 0
+  );
 }
 
 // ── categories ───────────────────────────────────────────────────────────────
@@ -197,21 +293,38 @@ async function applyCategories(db: Db, rows: ParsedRow[]) {
     return parentId!;
   }
 
+  // Categories first, one at a time and in file order: a path's ancestors must
+  // exist before it, and new slugs are decided in order. There are dozens of
+  // them, not thousands.
+  const categoryOf = new Map<string, string>();
   for (const row of rows) {
-    const categoryId = await ensurePath(row.values.category_path.trim());
-    const product = await db.product.findUnique({ where: { article: row.article }, select: { id: true } });
-    if (!product) continue; // validation guarantees it exists; belt and braces
+    const path = row.values.category_path.trim();
+    if (!categoryOf.has(path)) categoryOf.set(path, await ensurePath(path));
+  }
 
-    await db.product.update({
-      where: { id: product.id },
+  const ids = new Map(
+    (
+      await db.product.findMany({
+        where: { article: { in: rows.map((r) => r.article) } },
+        select: { id: true, article: true },
+      })
+    ).map((p) => [p.article, p.id])
+  );
+
+  // Validation guarantees every article exists; a missing one is skipped,
+  // belt and braces.
+  const assigned = rows.filter((row) => ids.has(row.article));
+  await inChunks(assigned, (row) =>
+    db.product.update({
+      where: { id: ids.get(row.article)! },
       data: {
-        categoryId,
+        categoryId: categoryOf.get(row.values.category_path.trim())!,
         collection: row.values.collection.trim() === "" ? null : row.values.collection.trim(),
         isSparePart: row.values.is_spare_part.trim() === "1",
       },
-    });
-    updated++;
-  }
+    })
+  );
+  updated = assigned.length;
 
   created = byPath.size - existingCats.length;
   return { created, updated, missing: 0 };

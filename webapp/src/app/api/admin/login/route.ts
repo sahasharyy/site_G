@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { ADMIN_COOKIE, SESSION_TTL_MS, hashPassword, needsRehash, verifyPassword } from "@/lib/admin-auth";
 import { createSession } from "@/lib/admin-session";
-import { clientIp, loginFailed, loginLimiter, loginSucceeded } from "@/lib/rate-limit";
+import { clientIp, limitKey, loginFailed, loginLimiter, loginSucceeded } from "@/lib/rate-limit";
 
 /**
  * Signing in (D1).
@@ -26,10 +26,12 @@ import { clientIp, loginFailed, loginLimiter, loginSucceeded } from "@/lib/rate-
 
 export async function POST(request: Request) {
   const ip = clientIp(await headers());
+  // Counted per subscriber: an IPv6 caller per /64 (see limitKey).
+  const key = limitKey(ip);
 
   // Checked before the body is read or a password is hashed: a caller who is
   // being refused should not get scrypt run on their behalf ten times a second.
-  const limit = loginLimiter.check(ip);
+  const limit = loginLimiter.check(key);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "too_many_attempts" },
@@ -60,14 +62,14 @@ export async function POST(request: Request) {
     : (verifyPassword(password, DUMMY_HASH), false);
 
   if (!user || !ok) {
-    loginFailed(ip, username);
+    loginFailed(key, username);
     return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
   }
 
   // Forgives this account's own mistakes from this address — not the
   // address's other failures, which once let an account holder guess another
   // account's password without limit (see loginSucceeded).
-  loginSucceeded(ip, username);
+  loginSucceeded(key, username);
 
   // A hash made at the old, cheaper cost is replaced now that the password is
   // known — the only moment it can be, since it is never stored.

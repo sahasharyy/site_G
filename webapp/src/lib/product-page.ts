@@ -11,6 +11,7 @@ import { prisma } from "./db";
 import { resolvePrice, type ResolvedPrice } from "./pricing";
 import { getEurRate } from "./settings";
 import { NUMERIC_ATTRIBUTES, COMPATIBILITY_KEY } from "./import/dictionaries";
+import { isWebUrl } from "./import/validate";
 import { pickTranslation, type Locale } from "./locale";
 import { imageSource, type ImageSource } from "./media/urls";
 
@@ -164,8 +165,10 @@ export async function productBySlug(slug: string, locale: Locale = "uk"): Promis
     photos: p.media
       .filter((m) => m.type === "PHOTO" || m.type === "SCHEME")
       .map((m) => ({ ...imageSource(m), type: m.type })),
+    // Printed as links a customer clicks: only web addresses, whatever an
+    // older import may have let into the table (threat assessment).
     documents: p.media
-      .filter((m) => m.type === "MANUAL" || m.type === "DATASHEET")
+      .filter((m) => (m.type === "MANUAL" || m.type === "DATASHEET") && isWebUrl(m.url))
       .map((m) => ({ url: m.url, type: m.type })),
     // Editorial copy in this locale, falling back to the Ukrainian text.
     description:

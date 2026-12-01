@@ -28,6 +28,7 @@
  * unless the store confirms it received exactly those bytes.
  */
 
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { backupDatabase } from "@/lib/ops/backup";
@@ -71,7 +72,12 @@ async function main() {
 
   if (offsite && publicKey) {
     const sealed = encryptBackup(await readFile(report.file), publicKey);
-    const sent = await uploadOffsite(offsite, `${basename(report.file)}.enc`, sealed);
+    // A random part in the name (threat assessment): the store's key can
+    // only write, but whoever takes the server could still overwrite older
+    // copies — if their names could be guessed. Without listing rights, these
+    // cannot. Turn on versioning or object lock in the store as well (README).
+    const remoteName = `${basename(report.file).replace(/\.dump$/, "")}-${randomBytes(8).toString("hex")}.dump.enc`;
+    const sent = await uploadOffsite(offsite, remoteName, sealed);
     console.log(`✓ off the server: ${offsite.bucket}/${sent.key}`);
     console.log(`  ${(sent.bytes / 1024).toFixed(0)} KiB encrypted; the store confirmed the MD5 (${sent.md5})`);
   } else {

@@ -17,6 +17,7 @@
 import { prisma } from "@/lib/db";
 import { purgeExpired, RETENTION_DAYS, retentionCutoff } from "@/lib/admin/personal-data";
 import { pruneExpiredSessions } from "@/lib/admin-session";
+import { pruneDevInbox } from "@/lib/mail";
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
@@ -41,6 +42,10 @@ async function main() {
 
   const sessions = await pruneExpiredSessions(prisma);
   console.log(`Expired admin sessions removed: ${sessions}`);
+
+  // The copies of requests written to files when no mail service is set up.
+  const mails = await pruneDevInbox(cutoff);
+  console.log(`Dev-inbox messages past the window removed: ${mails}`);
 
   const remaining = await prisma.orderRequest.count({
     where: { createdAt: { lt: cutoff }, anonymizedAt: null },

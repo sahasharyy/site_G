@@ -66,6 +66,12 @@ services:
       # The migrator also (re)builds the search index from the database.
       MEILI_HOST: http://search:7700
       MEILI_API_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
+      DEV_INBOX_DIR: /app/var/dev-inbox
+      REQUEST_RETENTION_DAYS:
+    volumes:
+      # The web service's files, so the daily erasure run through this image
+      # (npm run purge:personal-data) reaches the dev-inbox copies of requests.
+      - geberit-var:/app/var
     depends_on:
       db:
         condition: service_healthy

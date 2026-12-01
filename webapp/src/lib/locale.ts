@@ -274,7 +274,7 @@ const uk: Dictionary = {
   errRateLimited: "Забагато заявок з цієї адреси. Спробуйте за хвилину.",
   errWriteFailed: "Не вдалося зберегти заявку. Спробуйте ще раз або зателефонуйте нам.",
   requestMailSubject: "Ваша заявка {no}",
-  requestMailGreeting: "Вітаємо, {name}!",
+  requestMailGreeting: "Вітаємо!",
   requestMailBody:
     "Ми отримали вашу заявку {no}. Менеджер зв'яжеться з вами, щоб узгодити наявність і виставити рахунок.",
   requestMailTotal: "Разом орієнтовно",
@@ -377,7 +377,7 @@ const en: Dictionary = {
   errRateLimited: "Too many requests from this address. Please try again in a minute.",
   errWriteFailed: "The request could not be saved. Please try again, or call us.",
   requestMailSubject: "Your request {no}",
-  requestMailGreeting: "Hello {name},",
+  requestMailGreeting: "Hello,",
   requestMailBody:
     "We have received your request {no}. A manager will contact you to confirm availability and raise the invoice.",
   requestMailTotal: "Indicative total",
@@ -480,7 +480,7 @@ const ru: Dictionary = {
   errRateLimited: "Слишком много заявок с этого адреса. Попробуйте через минуту.",
   errWriteFailed: "Не удалось сохранить заявку. Попробуйте ещё раз или позвоните нам.",
   requestMailSubject: "Ваша заявка {no}",
-  requestMailGreeting: "Здравствуйте, {name}!",
+  requestMailGreeting: "Здравствуйте!",
   requestMailBody:
     "Мы получили вашу заявку {no}. Менеджер свяжется с вами, чтобы согласовать наличие и выставить счёт.",
   requestMailTotal: "Итого ориентировочно",

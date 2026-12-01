@@ -291,6 +291,11 @@ function validateMediaRow(r: RowContext): boolean {
     // (contract §7), so the path must stay inside plain ASCII.
     if (/[^\x20-\x7E]/.test(url) || /\s/.test(url))
       fail("url_not_ascii", `url "${url}" має містити лише ASCII і без пробілів`, "url");
+    // "Пряме посилання" (contract §7) is a web address. Anything else — a
+    // javascript:, data: or file: link — would be printed into the product
+    // page as a link a customer can click (threat assessment).
+    else if (!isWebUrl(url))
+      fail("url_not_http", `url "${url}" має бути посиланням http:// або https://`, "url");
   }
 
   const sort = cells.sort_order?.trim() ?? "";
@@ -719,4 +724,14 @@ export function validateImport(
   }
 
   return result;
+}
+
+/** An absolute http(s) address with a host — what a media link may be. */
+export function isWebUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return (u.protocol === "https:" || u.protocol === "http:") && u.hostname !== "";
+  } catch {
+    return false;
+  }
 }

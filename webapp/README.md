@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 356 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 364 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 111 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 113 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -548,6 +548,34 @@ the old session; forged cookies, cross-site and form-encoded writes are
 refused; stored and reflected markup stays text in the shop and the admin;
 customer email cannot add mail headers; path traversal, the image optimiser
 and oversized queries go nowhere; bodies over 26 MB are cut off at Caddy.
+
+### Threat assessment
+
+The whole system — visitors and bots, editors and owners, the server, the
+backup store, CI and dependencies, the domain and mail — was modelled, and
+each threat checked against the code. The model, with what is left to the
+owner, is [`docs/threat-model.md`](../docs/threat-model.md) (in Ukrainian).
+Fixed:
+
+- **The request form could mail anyone, from the shop's domain, with text of
+  the sender's choosing** — the confirmation greeted the "customer" by the
+  name typed in. The copy now carries nothing the sender typed, and at most
+  three go to one address an hour.
+- **Media links were not required to be web addresses**: a `data:` manual
+  link reached the product page (React blocks `javascript:`). The gateway
+  accepts http(s) only, and the page prints nothing else.
+- **Mirroring fetched any address an import named** — the search service, the
+  cloud metadata endpoint. It now connects to public addresses only, checked
+  at connect time and on every redirect, with size and time limits.
+- **Bot submissions**: a hidden trap field; a bot is told "accepted" and
+  nothing is kept.
+- **Dev-inbox copies of requests outlived the retention period**; the daily
+  erasure removes them.
+- **Off-site backup names were guessable**, so a write-only key on a taken
+  server could still overwrite old copies; they carry a random part now.
+- **PostgreSQL, Meilisearch and Caddy were never updated** by `install.sh`;
+  it pulls them. SSH is switched to keys only when a key is in place.
+- **CI**: the default token is read-only; actions are pinned to commits.
 
 ### Load test of the production stack
 

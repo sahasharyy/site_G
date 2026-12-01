@@ -98,6 +98,14 @@ export class RateLimiter {
 export const requestFormLimiter = new RateLimiter({ limit: 5, windowMs: 60_000 });
 
 /**
+ * Confirmation copies per recipient address: three an hour. The address is
+ * whatever the form said, so without this anyone could have the shop mail a
+ * stranger again and again (threat assessment). Over the limit the request is
+ * still saved and the manager still told; only the copy is not sent.
+ */
+export const customerMailLimiter = new RateLimiter({ limit: 3, windowMs: 60 * 60_000 });
+
+/**
  * Ten sign-in attempts that were not forgiven, then the address is refused (D1).
  *
  * Every attempt is counted before the password is even hashed; a successful

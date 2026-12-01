@@ -90,6 +90,27 @@ if [ "$SYSTEM" -eq 1 ]; then
   ufw --force enable >/dev/null
   ufw status | sed 's/^/    /'
 
+  # SSH by key only (threat assessment): a server on the internet has its SSH
+  # port tried with passwords from the first hour. Only when the account that
+  # runs this already has a key — switching passwords off without one would
+  # lock its owner out.
+  login_user="${SUDO_USER:-root}"
+  login_home="$(getent passwd "$login_user" | cut -d: -f6)"
+  if [ -s "$login_home/.ssh/authorized_keys" ]; then
+    say "SSH: keys only (a key for $login_user is in place)"
+    install -d -m 0755 /etc/ssh/sshd_config.d
+    printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' \
+      > /etc/ssh/sshd_config.d/10-geberit.conf
+    if sshd -t; then
+      systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+    else
+      rm -f /etc/ssh/sshd_config.d/10-geberit.conf
+      warn "sshd refused the setting; SSH left as it was."
+    fi
+  else
+    warn "No SSH key for $login_user: password logins stay on. Add a key (deploy/README.md, step 2) and run this again."
+  fi
+
   # Building the image takes about 2 GB of memory; small servers get swap.
   mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
   if [ "$mem_kb" -lt 3500000 ] && [ "$(swapon --show | wc -l)" -eq 0 ] && [ ! -e /swapfile ]; then
@@ -189,6 +210,11 @@ if [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then
   if [ -f "$key_path" ]; then docker compose run --rm backup; else
     warn "Skipped: the backup service needs the public key file."; fi
 fi
+
+# The images we do not build — PostgreSQL, Meilisearch, Caddy — get their
+# security fixes only when pulled; `up` alone never does (threat assessment).
+say "Fetching updates of PostgreSQL, Meilisearch and Caddy"
+docker compose pull --quiet db search proxy
 
 say "Starting the database and search"
 docker compose up -d --wait db search

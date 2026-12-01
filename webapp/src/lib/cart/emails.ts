@@ -88,7 +88,11 @@ export function customerEmail(
 ): { subject: string; text: string } {
   const t = dictionary(locale);
   const lines = [
-    t.requestMailGreeting.replace("{name}", input.name),
+    // No name, and nothing else the sender typed: the address is the sender's
+    // to choose, so whatever text the form carried would go out from the
+    // shop's own domain to anyone — "Hello <pay to card …>" passes SPF and
+    // DKIM (threat assessment). The items and totals come from the catalogue.
+    t.requestMailGreeting,
     "",
     t.requestMailBody.replace("{no}", no),
     "",

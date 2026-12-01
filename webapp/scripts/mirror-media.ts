@@ -22,6 +22,7 @@
 import { prisma } from "@/lib/db";
 import { mediaStorage } from "@/lib/media/storage";
 import { processImage } from "@/lib/media/derivatives";
+import { fetchPublicSource } from "@/lib/media/fetch-source";
 
 const CLEARANCE = "granted";
 
@@ -66,10 +67,10 @@ async function main() {
   let failed = 0;
   for (const row of pending) {
     try {
-      const response = await fetch(row.url);
-      if (!response.ok) throw new Error(`GET ${row.url} → ${response.status}`);
-      const body = Buffer.from(await response.arrayBuffer());
-      const processed = await processImage(row.url, body, response.headers.get("content-type"));
+      // From the public internet only, size- and time-limited: the address
+      // came from an import file any editor can upload (threat assessment).
+      const source = await fetchPublicSource(row.url);
+      const processed = await processImage(row.url, source.body, source.contentType);
 
       await storage.put(processed.originalKey, processed.originalBody, processed.originalContentType);
       for (const d of processed.derivatives) await storage.put(d.key, d.body, d.contentType);

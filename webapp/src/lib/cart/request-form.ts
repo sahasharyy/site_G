@@ -191,3 +191,9 @@ export function requestNumber(now: Date = new Date(), random: () => number = Mat
 export function isRequestNumber(value: string | undefined): value is string {
   return typeof value === "string" && /^ЗВ-\d{6}-[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}$/.test(value);
 }
+
+/**
+ * The request form's bot trap: a field people never see. A submission that
+ * fills it is answered as if accepted and nothing is saved or sent.
+ */
+export const HONEYPOT_FIELD = "contact_ref";

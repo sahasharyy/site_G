@@ -21,7 +21,7 @@ import { mailer } from "@/lib/mail";
 import { clientIp, limitKey, requestFormLimiter } from "@/lib/rate-limit";
 import { isLocale, localePath, DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 import { readCart, writeCart } from "./cookie";
-import { FIELD_MAX, validateRequest, type FieldErrors } from "./request-form";
+import { FIELD_MAX, HONEYPOT_FIELD, validateRequest, type FieldErrors } from "./request-form";
 import { submitRequest } from "./submit";
 import { setFlash } from "./flash";
 
@@ -59,6 +59,11 @@ export async function submitRequestAction(form: FormData): Promise<void> {
   const locale: Locale =
     typeof rawLocale === "string" && isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
   const formPath = localePath(locale, "request");
+
+  // A bot filled the field no person sees: tell it "accepted", keep nothing.
+  // No request number, so the confirmation page shows none.
+  const trap = form.get(HONEYPOT_FIELD);
+  if (typeof trap === "string" && trap !== "") redirect(localePath(locale, "request/sent"));
 
   // Counted per subscriber: an IPv6 caller per /64 (see limitKey).
   const ip = limitKey(clientIp(await headers()));

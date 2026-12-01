@@ -26,6 +26,7 @@ import { resolveCart, type ResolvedCart } from "./lines";
 import { requestNumber, type RequestInput } from "./request-form";
 import { managerAddress, type Mailer, type SendResult } from "@/lib/mail";
 import { managerEmail, customerEmail } from "./emails";
+import { customerMailLimiter } from "@/lib/rate-limit";
 import type { CartLine } from "./cookie";
 import type { Locale } from "@/lib/locale";
 
@@ -113,7 +114,7 @@ export async function submitRequest(
     mail.manager = { ok: false, transport: "dev-inbox", detail: String(err) };
   }
 
-  if (input.email) {
+  if (input.email && customerMailLimiter.check(input.email.trim().toLowerCase()).allowed) {
     try {
       mail.customer = await mailer.send({
         to: input.email,

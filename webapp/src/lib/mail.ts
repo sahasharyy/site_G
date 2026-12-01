@@ -18,7 +18,7 @@
  * cannot read one that was refused because an API was down.
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 
@@ -149,4 +149,31 @@ export function mailConfigProblem(env: Record<string, string | undefined> = proc
     return `${missing.join(" and ")} not set: requests would be sent to or from a @localhost address. Set ${missing.length > 1 ? "them" : "it"} in .env.`;
   }
   return null;
+}
+
+/**
+ * Delete dev-inbox messages older than `cutoff`.
+ *
+ * Without a Resend key every request is written here — name, phone, address —
+ * and the files outlived the retention period the database honours (threat
+ * assessment). The daily erasure (npm run purge:personal-data) calls this.
+ * Returns how many files went; a missing folder is zero, not an error.
+ */
+export async function pruneDevInbox(cutoff: Date, dir: string = DEV_INBOX_DIR): Promise<number> {
+  let names: string[];
+  try {
+    names = await readdir(/*turbopackIgnore: true*/ dir);
+  } catch {
+    return 0;
+  }
+  let removed = 0;
+  for (const name of names) {
+    if (!name.endsWith(".eml")) continue;
+    const path = join(/*turbopackIgnore: true*/ dir, name);
+    if ((await stat(path)).mtime < cutoff) {
+      await unlink(path);
+      removed++;
+    }
+  }
+  return removed;
 }

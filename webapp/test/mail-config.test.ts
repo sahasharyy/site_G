@@ -7,11 +7,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DevInboxMailer, mailConfigProblem } from "../src/lib/mail";
+import { DevInboxMailer, mailConfigProblem, pruneDevInbox } from "../src/lib/mail";
 
 const full = {
   RESEND_API_KEY: "re_x",
@@ -53,6 +53,25 @@ describe("the dev inbox (load test)", () => {
         Array.from({ length: 20 }, (_, i) => mailer.send({ to: "manager@example.com", subject: `#${i}`, text: "x" })),
       );
       assert.equal((await readdir(dir)).length, 20);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the dev inbox keeps personal data no longer than the database (threat assessment)", () => {
+  test("messages older than the cutoff go, newer ones and other files stay", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "inbox-"));
+    try {
+      const old = new Date("2025-01-01T00:00:00Z");
+      for (const name of ["old.eml", "keep.txt"]) {
+        await writeFile(join(dir, name), "x");
+        await utimes(join(dir, name), old, old);
+      }
+      await writeFile(join(dir, "new.eml"), "x");
+      assert.equal(await pruneDevInbox(new Date("2026-01-01T00:00:00Z"), dir), 1);
+      assert.deepEqual((await readdir(dir)).sort(), ["keep.txt", "new.eml"]);
+      assert.equal(await pruneDevInbox(new Date(), join(dir, "missing")), 0);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

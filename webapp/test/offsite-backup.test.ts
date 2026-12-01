@@ -102,9 +102,13 @@ describe("npm run backup:db, end to end, to a store elsewhere", () => {
   test("the verified dump arrives encrypted, and decrypts to exactly the local dump", async () => {
     const r = await run({ ...store, BACKUP_S3_ENDPOINT: `http://127.0.0.1:${s3.port}`, BACKUP_PUBLIC_KEY_FILE: join(work, "public.pem") });
     assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /off the server: backups\/shop\/geberit-\d{8}T\d{6}Z\.dump\.enc/);
+    // The name carries a random part, so an attacker who can only write cannot
+    // aim at an existing copy (threat assessment).
+    const sentName = r.out.match(/off the server: backups\/shop\/(geberit-\d{8}T\d{6}Z-[0-9a-f]{16}\.dump\.enc)/)?.[1];
+    assert.ok(sentName, r.out);
     const [local] = await readdir(join(work, "local"));
-    const remote = await readFile(join(work, "store", "backups", "shop", `${local}.enc`));
+    assert.ok(sentName.startsWith(local.replace(/\.dump$/, "-")), `${sentName} is not named after ${local}`);
+    const remote = await readFile(join(work, "store", "backups", "shop", sentName));
     assert.deepEqual(decryptBackup(remote, keys.privateKey), await readFile(join(work, "local", local)));
   });
 

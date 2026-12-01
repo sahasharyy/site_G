@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { dictionary, localePath, type Locale } from "@/lib/locale";
 import type { ResolvedCart } from "@/lib/cart/lines";
-import { FIELD_MAX, type FieldErrors } from "@/lib/cart/request-form";
+import { FIELD_MAX, HONEYPOT_FIELD, type FieldErrors } from "@/lib/cart/request-form";
 import { setQuantityAction, removeFromCartAction } from "@/lib/cart/actions";
 import { submitRequestAction } from "@/lib/cart/request-action";
 
@@ -343,6 +343,15 @@ export function RequestForm({
       </fieldset>
 
       <Field name="comment" label={t.requestComment} locale={locale} errors={errors} values={values} textarea />
+
+      {/* A trap for form-filling bots: hidden from people, screen readers and
+          the tab order, so only a script fills it in (threat assessment). */}
+      <div className="visually-hidden" aria-hidden="true">
+        <label>
+          Leave empty
+          <input type="text" name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" defaultValue="" />
+        </label>
+      </div>
 
       <button type="submit" className="btn" style={{ padding: "10px 20px", fontSize: 15 }}>
         {t.requestSubmit}

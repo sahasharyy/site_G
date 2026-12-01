@@ -204,6 +204,8 @@ describe("a request reaches the manager", () => {
 
     // A distinct name, so the assertion cannot pass on someone else's row.
     const name = `E2E ${Date.now()}`;
+    // A fresh address too: confirmation copies are limited per recipient.
+    const email = `e2e-${Date.now()}@example.com`;
     const res = await post(
       "/uk/request",
       jar,
@@ -212,7 +214,7 @@ describe("a request reaches the manager", () => {
         locale: "uk",
         name,
         phone: "+380 67 000 11 22",
-        email: "e2e@example.com",
+        email,
         company: "ТОВ Тест",
         edrpou: "12345678",
         ship: "NP",
@@ -255,6 +257,12 @@ describe("a request reaches the manager", () => {
     assert.ok(managerCopy, "the manager's copy is missing or has no contact details in it");
     assert.match(managerCopy, /Ціни орієнтовні/, "the indicative-price notice must be in the email");
     assert.ok(managerCopy.includes(article), "the manager's copy does not list the article");
+    // The customer's copy carries nothing the sender typed (threat assessment):
+    // the address is theirs to choose, so their text would reach anyone.
+    const customerCopy = bodies.find((b) => b.includes(`To: ${email}`));
+    assert.ok(customerCopy, "the customer's copy is missing");
+    assert.ok(!customerCopy.includes(name), "the customer's copy repeats the name typed into the form");
+    assert.ok(customerCopy.includes(article), "the customer's copy does not list the article");
 
     // The cart is emptied, so a reload cannot send the same lines again.
     const cartAfter = await get("/uk/cart", jar);
@@ -412,5 +420,58 @@ describe("the form is not a spam relay", () => {
       statuses[5].includes("/uk/request") && !statuses[5].includes("sent"),
       "the sixth request was not turned away"
     );
+  });
+});
+
+describe("the request form's bot trap (threat assessment)", () => {
+  test("a submission that fills the hidden field is answered as accepted and nothing is kept", async () => {
+    const jar = new Jar();
+    const slug = await firstProductSlug();
+    const productHtml = await get(`/uk/product/${slug}`, jar);
+    const article = productHtml.match(/name="article" value="([^"]+)"/)![1];
+    await post(`/uk/product/${slug}`, jar, { [actionId(productHtml)]: "", article, locale: "uk", next: "/uk/cart", qty: "1" });
+    const formHtml = await get("/uk/request", jar);
+    assert.match(formHtml, /name="contact_ref"/, "the form has no trap field");
+
+    const name = `Bot ${Date.now()}`;
+    const res = await post(
+      "/uk/request",
+      jar,
+      { [actionId(formHtml)]: "", locale: "uk", name, phone: "+380 67 000 11 22", ship: "PICKUP", contact_ref: "http://spam.example" },
+      { "x-forwarded-for": `10.0.1.${Math.floor(Math.random() * 200) + 1}` }
+    );
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get("location"), "/uk/request/sent");
+    assert.equal(await prisma.orderRequest.count({ where: { name } }), 0, "the bot's request was saved");
+  });
+});
+
+describe("confirmation copies are limited per recipient (threat assessment)", () => {
+  test("a fourth request to one address in an hour is saved and reaches the manager, but sends no copy", async () => {
+    const email = `limit-${Date.now()}@example.com`;
+    const before = new Set(await inboxFiles());
+    const names: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const jar = new Jar();
+      const slug = await firstProductSlug();
+      const productHtml = await get(`/uk/product/${slug}`, jar);
+      const article = productHtml.match(/name="article" value="([^"]+)"/)![1];
+      await post(`/uk/product/${slug}`, jar, { [actionId(productHtml)]: "", article, locale: "uk", next: "/uk/cart", qty: "1" });
+      const formHtml = await get("/uk/request", jar);
+      const name = `Limit ${Date.now()} ${i}`;
+      names.push(name);
+      const res = await post(
+        "/uk/request",
+        jar,
+        { [actionId(formHtml)]: "", locale: "uk", name, phone: "+380 67 000 11 22", email, ship: "PICKUP" },
+        { "x-forwarded-for": `10.0.2.${Math.floor(Math.random() * 200) + 1}` }
+      );
+      assert.match(res.headers.get("location") ?? "", /\/uk\/request\/sent\?no=/);
+    }
+    assert.equal(await prisma.orderRequest.count({ where: { name: { in: names } } }), 4, "every request is saved");
+    const fresh = (await inboxFiles()).filter((f) => !before.has(f));
+    const bodies = await Promise.all(fresh.map((f) => readFile(`${INBOX}/${f}`, "utf8")));
+    assert.equal(bodies.filter((b) => b.includes(`To: ${email}`)).length, 3, "copies to one address");
+    assert.equal(bodies.filter((b) => names.some((n) => b.includes(n))).length, 4, "manager copies");
   });
 });

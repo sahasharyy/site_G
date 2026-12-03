@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 364 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 377 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 113 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 117 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -473,6 +473,29 @@ is called, so a caller being refused does not get work done on their behalf. A
 missing account and a wrong password give the same answer, after the same
 work — the route verifies against a throwaway hash when there is no user, so
 absence cannot be timed.
+
+### Two-factor sign-in, required of every account
+
+Decided by the owner after the threat assessment. After the right password the
+sign-in asks for a six-digit code from an authenticator app (TOTP, RFC 6238:
+SHA-1, 30 s, one step of clock drift either way). An account without one —
+every account on the first sign-in after this release, and every new one — is
+shown a QR code and a typed key, and is let in only once a code from it is
+entered. Both steps resend the password; nothing half-signed-in is kept.
+
+- **A code is good once**: the step of the last accepted code is stored, and
+  nothing at or before it is accepted again.
+- **Every step is a counted attempt**, so a known password buys no free guesses
+  at the code; a wrong password reveals nothing about the setup.
+- **The release ends every existing session** (the migration), so nobody keeps
+  working on a password-only sign-in.
+- **A lost phone**: the owner resets another account under Users (its sessions
+  end too); an owner without a phone runs
+  `docker compose run --rm migrate npm run admin:reset-2fa -- <username>`.
+- The secrets are never sent back by the users API, and the read-only database
+  role cannot read them.
+- Not covered: a phishing page relaying password and code live. Only
+  FIDO2/passkeys stop that.
 
 ### Security review findings, and what they changed
 
@@ -1009,6 +1032,14 @@ adapter, a regression rather than a fix. Instead:
 
 CI runs `npm audit --audit-level=high` on every push, so the next advisory
 arrives as a failed check rather than as a surprise.
+
+One runtime dependency was added on purpose: **`qrcode-generator`** (2.0.4,
+pinned exactly; MIT, no dependencies of its own). It draws the QR code an
+authenticator app scans when two-factor sign-in is set up. A QR code is the
+setup every app expects, and its encoding — versions, masks, Reed–Solomon — is
+not something to write by hand for one screen. The one-time codes themselves
+need no library: `src/lib/totp.ts` is RFC 6238 on `node:crypto`, checked
+against the RFC's own test vectors.
 
 The Prisma CLI itself is now a devDependency. It generates the client, runs
 migrations and seeds; application code never imports it and the runtime image

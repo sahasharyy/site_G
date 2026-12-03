@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { ADMIN_COOKIE, SESSION_TTL_MS, hashPassword, needsRehash, verifyPassword } from "@/lib/admin-auth";
 import { createSession } from "@/lib/admin-session";
 import { clientIp, limitKey, loginFailed, loginLimiter, loginSucceeded } from "@/lib/rate-limit";
+import { generateSecret, groupedSecret, otpauthUri, verifyCode } from "@/lib/totp";
+import qrcode from "qrcode-generator";
 
 /**
  * Signing in (D1).
@@ -22,6 +24,12 @@ import { clientIp, limitKey, loginFailed, loginLimiter, loginSucceeded } from "@
  *   - **It does not let the attempt be free.** Ten failures from one address
  *     inside the window and it stops answering — and signing in to another
  *     account in between does not wipe them.
+ *   - **A password alone opens nothing** (owner's decision after the threat
+ *     assessment). After the right password it asks for a code from the
+ *     account's authenticator app; an account without one is shown a QR code
+ *     to set it up, and is let in only once a code from it is entered. Both
+ *     steps resend the password, so nothing half-signed-in is kept between
+ *     them, and an answer that asks for a code counts as an attempt.
  */
 
 export async function POST(request: Request) {
@@ -42,7 +50,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { username?: unknown; password?: unknown };
+  let body: { username?: unknown; password?: unknown; code?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -51,6 +59,7 @@ export async function POST(request: Request) {
 
   const username = String(body.username ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
+  const code = typeof body.code === "string" ? body.code : "";
 
   const user = username ? await prisma.adminUser.findUnique({ where: { username } }) : null;
 
@@ -64,6 +73,38 @@ export async function POST(request: Request) {
   if (!user || !ok) {
     loginFailed(key, username);
     return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
+  }
+
+  // The second factor. Until it is passed every answer is a refusal and is
+  // counted as one: the password being right does not buy free guesses at
+  // the code.
+  if (user.totpSecret) {
+    const step = code ? verifyCode(user.totpSecret, code, { lastStep: user.totpLastStep }) : null;
+    if (step === null) {
+      loginFailed(key, username);
+      return NextResponse.json({ next: "code", error: code ? "invalid_code" : "code_required" }, { status: 401 });
+    }
+    await prisma.adminUser.update({ where: { id: user.id }, data: { totpLastStep: step } });
+  } else {
+    // First sign-in since two-factor became required: set it up now. The same
+    // secret is offered until a code from it arrives, so a reload does not
+    // invalidate a QR code that was already scanned.
+    const pending = user.totpPendingSecret ?? generateSecret();
+    if (!user.totpPendingSecret) {
+      await prisma.adminUser.update({ where: { id: user.id }, data: { totpPendingSecret: pending } });
+    }
+    const step = code ? verifyCode(pending, code) : null;
+    if (step === null) {
+      loginFailed(key, username);
+      return NextResponse.json(
+        { next: "enroll", error: code ? "invalid_code" : "setup_required", ...enrollment(pending, user.username) },
+        { status: 401 }
+      );
+    }
+    await prisma.adminUser.update({
+      where: { id: user.id },
+      data: { totpSecret: pending, totpPendingSecret: null, totpLastStep: step, totpEnabledAt: new Date() },
+    });
   }
 
   // Forgives this account's own mistakes from this address — not the
@@ -99,3 +140,12 @@ export async function POST(request: Request) {
  * on a username that does not exist as on one that does.
  */
 const DUMMY_HASH = `scrypt:65536:${"0".repeat(32)}:${"0".repeat(128)}`;
+
+/** What the sign-in page shows to set up an authenticator app. */
+function enrollment(secret: string, username: string) {
+  const uri = otpauthUri(secret, username);
+  const qr = qrcode(0, "M");
+  qr.addData(uri);
+  qr.make();
+  return { secret: groupedSecret(secret), uri, qr: qr.createDataURL(5, 3) };
+}

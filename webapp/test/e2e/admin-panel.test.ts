@@ -16,6 +16,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { E2E_TOTP_SECRET, freshCode } from "../helpers/two-factor";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 /** This suite's own owner account — see the note in admin-security.test.ts. */
@@ -35,7 +36,7 @@ before(async () => {
 
   const { hashPassword } = await import("../../src/lib/admin-auth");
   const owner = await prisma.adminUser.create({
-    data: { username: USERNAME, passwordHash: hashPassword(PASSWORD), role: "OWNER" },
+    data: { username: USERNAME, passwordHash: hashPassword(PASSWORD), role: "OWNER", totpSecret: E2E_TOTP_SECRET },
   });
   userId = owner.id;
 
@@ -63,7 +64,7 @@ async function signIn(): Promise<string> {
       "content-type": "application/json",
       "x-forwarded-for": `10.40.0.${Math.floor(Math.random() * 200) + 1}`,
     },
-    body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    body: JSON.stringify({ username: USERNAME, password: PASSWORD, code: await freshCode(prisma, USERNAME) }),
     redirect: "manual",
   });
   assert.equal(res.status, 200, `sign-in failed: ${await res.text()}`);
@@ -331,7 +332,7 @@ describe("authorisation, not merely authentication", () => {
     const editorName = `e2e-editor-${Date.now()}`;
     const { hashPassword } = await import("../../src/lib/admin-auth");
     const editor = await prisma.adminUser.create({
-      data: { username: editorName, passwordHash: hashPassword("editor-password"), role: "EDITOR" },
+      data: { username: editorName, passwordHash: hashPassword("editor-password"), role: "EDITOR", totpSecret: E2E_TOTP_SECRET },
     });
 
     try {
@@ -341,7 +342,7 @@ describe("authorisation, not merely authentication", () => {
           "content-type": "application/json",
           "x-forwarded-for": `10.41.0.${Math.floor(Math.random() * 200) + 1}`,
         },
-        body: JSON.stringify({ username: editorName, password: "editor-password" }),
+        body: JSON.stringify({ username: editorName, password: "editor-password", code: await freshCode(prisma, editorName) }),
         redirect: "manual",
       });
       assert.equal(res.status, 200);
@@ -592,14 +593,14 @@ describe("price overrides are applied by the owner only (owner's decision after 
     const editorName = `e2e-po-editor-${Date.now()}`;
     const { hashPassword } = await import("../../src/lib/admin-auth");
     const editor = await prisma.adminUser.create({
-      data: { username: editorName, passwordHash: hashPassword("editor-password-12"), role: "EDITOR" },
+      data: { username: editorName, passwordHash: hashPassword("editor-password-12"), role: "EDITOR", totpSecret: E2E_TOTP_SECRET },
     });
     const overridesBefore = await prisma.priceOverride.count();
     try {
       const login = await fetch(`${BASE}/api/admin/login`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-forwarded-for": `10.46.0.${Math.floor(Math.random() * 200) + 1}` },
-        body: JSON.stringify({ username: editorName, password: "editor-password-12" }),
+        body: JSON.stringify({ username: editorName, password: "editor-password-12", code: await freshCode(prisma, editorName) }),
       });
       const editorCookie = login.headers.getSetCookie().find((c) => c.startsWith("geberit_admin="))!.split(";")[0];
 

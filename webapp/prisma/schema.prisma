@@ -611,6 +611,16 @@ model AdminUser {
   role         AdminRole @default(EDITOR)
   createdAt    DateTime  @default(now())
 
+  /// Two-factor sign-in (TOTP, RFC 6238), required of every account. The
+  /// base32 secret the authenticator app holds; null until set up.
+  totpSecret        String?
+  /// Offered at the first sign-in and kept until a code from it is entered,
+  /// so reloading the page shows the same QR code rather than a new one.
+  totpPendingSecret String?
+  /// The 30-second step of the last code accepted: a code is good once.
+  totpLastStep      Int?
+  totpEnabledAt     DateTime?
+
   sessions AdminSession[]
 }
 

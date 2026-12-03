@@ -24,7 +24,7 @@ export const EXCLUDED_TABLES = ["AdminSession"];
 /** Columns the role may not read, per table. */
 export const EXCLUDED_COLUMNS: Record<string, string[]> = {
   OrderRequest: [...PERSONAL_FIELDS],
-  AdminUser: ["passwordHash"],
+  AdminUser: ["passwordHash", "totpSecret", "totpPendingSecret"],
   RequestAccess: ["ip"],
 };
 

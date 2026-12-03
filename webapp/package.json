@@ -22,7 +22,8 @@
     "meili:key": "tsx --env-file-if-exists=.env scripts/meili-key.ts",
     "backup:keygen": "tsx scripts/backup-keygen.ts",
     "backup:decrypt": "tsx scripts/backup-decrypt.ts",
-    "db:readonly-role": "tsx --env-file-if-exists=.env scripts/db-readonly-role.ts"
+    "db:readonly-role": "tsx --env-file-if-exists=.env scripts/db-readonly-role.ts",
+    "admin:reset-2fa": "tsx --env-file-if-exists=.env scripts/admin-reset-2fa.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
@@ -30,6 +31,7 @@
     "meilisearch": "^0.60.0",
     "next": "^16.4.6",
     "pg": "^8.23.0",
+    "qrcode-generator": "2.0.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "sharp": "^0.35.6"

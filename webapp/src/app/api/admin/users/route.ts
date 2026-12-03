@@ -9,7 +9,14 @@ export async function GET() {
 
   const rows = await prisma.adminUser.findMany({ orderBy: { id: "asc" } });
   return NextResponse.json({
-    users: rows.map((u) => ({ id: u.id, username: u.username, role: u.role, createdAt: u.createdAt.toISOString() })),
+    // Whether two-factor is set up — never the secret itself.
+    users: rows.map((u) => ({
+      id: u.id,
+      username: u.username,
+      role: u.role,
+      createdAt: u.createdAt.toISOString(),
+      twoFactor: u.totpSecret !== null,
+    })),
   });
 }
 
@@ -41,5 +48,7 @@ export async function POST(request: Request) {
   const created = await prisma.adminUser.create({
     data: { username, passwordHash: hashPassword(password), role },
   });
-  return NextResponse.json({ user: { id: created.id, username: created.username, role: created.role, createdAt: created.createdAt.toISOString() } });
+  return NextResponse.json({
+    user: { id: created.id, username: created.username, role: created.role, createdAt: created.createdAt.toISOString(), twoFactor: false },
+  });
 }

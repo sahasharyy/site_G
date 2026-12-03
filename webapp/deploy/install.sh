@@ -288,6 +288,8 @@ if [ -n "$ADMIN_PASSWORD_NEW" ]; then
     User:         $(env_get ADMIN_USERNAME)
     Password:     $ADMIN_PASSWORD_NEW
     Shown once and stored nowhere. Change it after signing in.
+    The first sign-in shows a QR code: scan it with an
+    authenticator app (Google Authenticator, 1Password…).
   └──────────────────────────────────────────────────────────────┘
 EOF
 fi

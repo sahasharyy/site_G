@@ -18,6 +18,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { revokeAllSessions } from "../../src/lib/admin-session";
+import { E2E_TOTP_SECRET, freshCode } from "../helpers/two-factor";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -42,7 +43,7 @@ before(async () => {
 
   const { hashPassword } = await import("../../src/lib/admin-auth");
   const user = await prisma.adminUser.create({
-    data: { username: USERNAME, passwordHash: hashPassword(PASSWORD), role: "OWNER" },
+    data: { username: USERNAME, passwordHash: hashPassword(PASSWORD), role: "OWNER", totpSecret: E2E_TOTP_SECRET },
   });
   userId = user.id;
 });
@@ -60,7 +61,7 @@ async function signIn(ip: string): Promise<string> {
   const res = await fetch(`${BASE}/api/admin/login`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-forwarded-for": ip },
-    body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    body: JSON.stringify({ username: USERNAME, password: PASSWORD, code: await freshCode(prisma, USERNAME) }),
     redirect: "manual",
   });
   assert.equal(res.status, 200, `sign-in failed: ${await res.text()}`);
@@ -378,19 +379,138 @@ describe("an old password hash is replaced at the next sign-in", () => {
     const salt = randomBytes(16).toString("hex");
     const name = `e2e-rehash-${Date.now()}`;
     const user = await prisma.adminUser.create({
-      data: { username: name, passwordHash: `${salt}:${scryptSync("rehash-password-12", salt, 64).toString("hex")}`, role: "EDITOR" },
+      data: { username: name, passwordHash: `${salt}:${scryptSync("rehash-password-12", salt, 64).toString("hex")}`, role: "EDITOR", totpSecret: E2E_TOTP_SECRET },
     });
     try {
-      const signIn = () =>
+      const signIn = async () =>
         fetch(`${BASE}/api/admin/login`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-forwarded-for": randomIp("10.47.0") },
-          body: JSON.stringify({ username: name, password: "rehash-password-12" }),
+          body: JSON.stringify({ username: name, password: "rehash-password-12", code: await freshCode(prisma, name) }),
         });
       assert.equal((await signIn()).status, 200);
       const after = await prisma.adminUser.findUniqueOrThrow({ where: { id: user.id } });
       assert.match(after.passwordHash, /^scrypt:65536:/);
       assert.equal((await signIn()).status, 200, "the replaced hash does not accept the same password");
+    } finally {
+      await prisma.adminSession.deleteMany({ where: { userId: user.id } });
+      await prisma.adminUser.delete({ where: { id: user.id } });
+    }
+  });
+});
+
+describe("two-factor sign-in, required of every account (owner's decision after the threat assessment)", () => {
+  const login = (username: string, password: string, code?: string) =>
+    fetch(`${BASE}/api/admin/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": randomIp("10.60.0") },
+      body: JSON.stringify(code === undefined ? { username, password } : { username, password, code }),
+      redirect: "manual",
+    });
+  const sessionCookie = (res: Response) => res.headers.getSetCookie().find((c) => c.startsWith("geberit_admin="));
+
+  test("the right password alone opens nothing; a wrong code neither", async () => {
+    const alone = await login(USERNAME, PASSWORD);
+    assert.equal(alone.status, 401);
+    assert.equal(sessionCookie(alone), undefined, "a session was opened on the password alone");
+    assert.deepEqual(await alone.json(), { next: "code", error: "code_required" });
+
+    await prisma.adminUser.update({ where: { username: USERNAME }, data: { totpLastStep: null } });
+    const { codeForStep, stepAt } = await import("../../src/lib/totp");
+    const right = codeForStep(E2E_TOTP_SECRET, stepAt());
+    const wrong = right === "000000" ? "111111" : "000000";
+    const bad = await login(USERNAME, PASSWORD, wrong);
+    assert.equal(bad.status, 401);
+    assert.equal(sessionCookie(bad), undefined);
+    assert.equal(((await bad.json()) as { error: string }).error, "invalid_code");
+  });
+
+  test("a code is good once", async () => {
+    const code = await freshCode(prisma, USERNAME);
+    const first = await login(USERNAME, PASSWORD, code);
+    assert.equal(first.status, 200);
+    assert.ok(sessionCookie(first));
+    const replay = await login(USERNAME, PASSWORD, code);
+    assert.equal(replay.status, 401, "the same code opened a second session");
+    assert.equal(sessionCookie(replay), undefined);
+  });
+
+  test("a first sign-in sets the app up, and only a code from it lets the account in", async () => {
+    const { hashPassword } = await import("../../src/lib/admin-auth");
+    const { codeForStep, stepAt } = await import("../../src/lib/totp");
+    const name = `e2e-enrol-${Date.now()}`;
+    const user = await prisma.adminUser.create({ data: { username: name, passwordHash: hashPassword("enrol-password-12"), role: "EDITOR" } });
+    try {
+      // A wrong password learns nothing about the setup.
+      const stranger = await login(name, "not-the-password");
+      assert.deepEqual(await stranger.json(), { error: "invalid_credentials" });
+
+      const first = await login(name, "enrol-password-12");
+      assert.equal(first.status, 401);
+      assert.equal(sessionCookie(first), undefined);
+      const offer = (await first.json()) as { next: string; secret: string; qr: string; uri: string };
+      assert.equal(offer.next, "enroll");
+      assert.match(offer.qr, /^data:image\/gif;base64,/);
+      assert.match(offer.uri, /^otpauth:\/\/totp\//);
+      const secret = offer.secret.replace(/ /g, "");
+      assert.equal(new URL(offer.uri).searchParams.get("secret"), secret);
+
+      // A reload offers the same secret, so a scanned QR code still works.
+      const again = (await (await login(name, "enrol-password-12")).json()) as { secret: string };
+      assert.equal(again.secret.replace(/ /g, ""), secret);
+
+      const wrong = await login(name, "enrol-password-12", "000000" === codeForStep(secret, stepAt()) ? "111111" : "000000");
+      assert.equal(wrong.status, 401);
+      assert.equal(((await wrong.json()) as { next: string }).next, "enroll", "a wrong code finished the setup");
+
+      const done = await login(name, "enrol-password-12", codeForStep(secret, stepAt()));
+      assert.equal(done.status, 200);
+      assert.ok(sessionCookie(done));
+      const after = await prisma.adminUser.findUniqueOrThrow({ where: { id: user.id } });
+      assert.equal(after.totpSecret, secret);
+      assert.equal(after.totpPendingSecret, null);
+
+      // From now on the account is asked for a code, not shown a QR code.
+      const next = await login(name, "enrol-password-12");
+      assert.deepEqual(await next.json(), { next: "code", error: "code_required" });
+    } finally {
+      await prisma.adminSession.deleteMany({ where: { userId: user.id } });
+      await prisma.adminUser.delete({ where: { id: user.id } });
+    }
+  });
+
+  test("the owner can reset a lost phone — which also signs the account out — and an editor cannot", async () => {
+    const { hashPassword } = await import("../../src/lib/admin-auth");
+    const name = `e2e-reset-${Date.now()}`;
+    const user = await prisma.adminUser.create({
+      data: { username: name, passwordHash: hashPassword("reset-password-12"), role: "EDITOR", totpSecret: E2E_TOTP_SECRET },
+    });
+    try {
+      const editorLogin = await login(name, "reset-password-12", await freshCode(prisma, name));
+      const editorCookie = sessionCookie(editorLogin)!.split(";")[0];
+      const ownerCookie = await signIn(randomIp("10.61.0"));
+      const patch = (cookie: string, id: number) =>
+        fetch(`${BASE}/api/admin/users/${id}`, {
+          method: "PATCH",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify({ resetTwoFactor: true }),
+        });
+
+      assert.equal((await patch(editorCookie, userId)).status, 403, "an editor reset someone's two-factor");
+
+      const list = await (await fetch(`${BASE}/api/admin/users`, { headers: { cookie: ownerCookie } })).text();
+      assert.ok(!list.includes(E2E_TOTP_SECRET), "the users list exposes a two-factor secret");
+      const listed = (JSON.parse(list) as { users: { id: number; twoFactor: boolean }[] }).users.find((u) => u.id === user.id);
+      assert.equal(listed?.twoFactor, true);
+
+      const reset = await patch(ownerCookie, user.id);
+      assert.equal(reset.status, 200);
+      assert.equal(((await reset.json()) as { user: { twoFactor: boolean } }).user.twoFactor, false);
+      const stale = await fetch(`${BASE}/api/admin/users`, { headers: { cookie: editorCookie } });
+      assert.equal(stale.status, 401, "the account's session outlived the reset");
+
+      const offer = (await (await login(name, "reset-password-12")).json()) as { next: string };
+      assert.equal(offer.next, "enroll", "after a reset the account sets the app up again");
     } finally {
       await prisma.adminSession.deleteMany({ where: { userId: user.id } });
       await prisma.adminUser.delete({ where: { id: user.id } });

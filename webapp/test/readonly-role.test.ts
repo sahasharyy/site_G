@@ -52,6 +52,8 @@ describe("the read-only login", () => {
     for (const col of PERSONAL_FIELDS) await denied(`SELECT "${col}" FROM "OrderRequest"`);
     await denied(`SELECT * FROM "OrderRequest"`);
     await denied(`SELECT "passwordHash" FROM "AdminUser"`);
+    await denied(`SELECT "totpSecret" FROM "AdminUser"`);
+    await denied(`SELECT "totpPendingSecret" FROM "AdminUser"`);
     await denied(`SELECT * FROM "AdminSession"`);
     await denied(`SELECT ip FROM "RequestAccess"`);
   });

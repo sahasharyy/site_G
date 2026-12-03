@@ -11,6 +11,7 @@ interface AdminUserRow {
   username: string;
   role: "OWNER" | "EDITOR";
   createdAt: string;
+  twoFactor: boolean;
 }
 
 export function UsersManager({ currentUserId }: { currentUserId: number }) {
@@ -54,7 +55,7 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
     }
   };
 
-  const patch = async (u: AdminUserRow, patch: { role?: string; password?: string }) => {
+  const patch = async (u: AdminUserRow, patch: { role?: string; password?: string; resetTwoFactor?: boolean }) => {
     const res = await fetch(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -76,6 +77,11 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
     }
     await patch(u, { password: pw });
     setError(null);
+  };
+
+  const resetTwoFactor = async (u: AdminUserRow) => {
+    if (!confirm(`Скинути двофакторний вхід для "${u.username}"? Наступного входу користувач налаштує застосунок заново, а всі його сесії буде завершено.`)) return;
+    await patch(u, { resetTwoFactor: true });
   };
 
   const remove = async (u: AdminUserRow) => {
@@ -121,6 +127,7 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
                 <th>Користувач</th>
                 <th>Роль</th>
                 <th>Створено</th>
+                <th>Вхід із кодом</th>
                 <th><span className="visually-hidden">Дії</span></th>
               </tr>
             </thead>
@@ -133,9 +140,13 @@ export function UsersManager({ currentUserId }: { currentUserId: number }) {
                   </td>
                   <td>{u.role === "OWNER" ? "Власник" : "Редактор"}</td>
                   <td style={{ fontSize: 13, color: "color-mix(in srgb,var(--color-text) 65%,transparent)" }}>{new Date(u.createdAt).toLocaleDateString("uk-UA")}</td>
+                  <td style={{ fontSize: 13 }}>{u.twoFactor ? "налаштовано" : "налаштує при вході"}</td>
                   <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                     <button type="button" className="btn btn-ghost" onClick={() => changeRole(u)}>{u.role === "OWNER" ? "Зробити редактором" : "Зробити власником"}</button>
                     <button type="button" className="btn btn-ghost" onClick={() => resetPassword(u)}>Змінити пароль</button>
+                    {u.twoFactor && (
+                      <button type="button" className="btn btn-ghost" onClick={() => resetTwoFactor(u)}>Скинути код</button>
+                    )}
                     {u.id !== currentUserId && (
                       <button type="button" className="btn btn-ghost" style={{ color: "#b3261e" }} onClick={() => remove(u)}>Видалити</button>
                     )}

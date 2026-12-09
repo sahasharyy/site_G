@@ -43,7 +43,7 @@ npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 117 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 121 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -262,6 +262,21 @@ The checker walks real URLs and compares the served HTML against expectations
 **transcribed by hand from the table above**, rather than by asking the policy
 what the policy thinks — a checker that computes its own expectations passes
 just as happily with the policy broken.
+
+### For AI agents — `/llms.txt`
+
+`/llms.txt` (the llmstxt.org convention) tells an AI agent, in plain Markdown,
+who sells here and on what terms — a request, not an order; bank invoice; UAH
+with 20 % VAT, indicative until invoiced; Nova Poshta, courier, pickup — and how
+the site's addresses work: search by article or name (Cyrillic series names
+too), the product URL with its schema.org `Product`, the catalogue's filter
+parameters, the three languages. The categories, counts and series are read
+from the database on each build of the response (cached for an hour).
+
+It states only what the project's documents state, and says outright that the
+site is **not** the manufacturer's nor its official representative
+(roadmap §2.1), so an agent does not repeat a claim the company cannot make.
+Company contacts are not in it yet: no document gives them.
 
 ## Images
 

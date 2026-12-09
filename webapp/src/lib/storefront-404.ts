@@ -16,7 +16,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { isLocale, DEFAULT_LOCALE, type Locale } from "./locale";
 
 /** First segments that are not a language and belong to something else. */
-const RESERVED = new Set(["admin", "api", "_next", "media", "sitemap", "robots.txt", "favicon.ico"]);
+const RESERVED = new Set(["admin", "api", "_next", "media", "sitemap", "robots.txt", "llms.txt", "favicon.ico"]);
 
 /** A path under the locale that no route matches — global-not-found renders it. */
 export function notFoundRewritePath(locale: Locale): string {

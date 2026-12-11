@@ -45,3 +45,6 @@ next-env.d.ts
 
 # Dev mail inbox — messages written when no mail transport is configured.
 var/
+
+# The owner's public backup key on a server (deploy/README.md, step 5).
+backup-keys/

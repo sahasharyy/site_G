@@ -163,7 +163,7 @@ REQUEST_RETENTION_DAYS="365"
 
 # ── Backups off the server (README, "Off the server, encrypted") ─────────────
 # The owner's PUBLIC key; the private one never comes to this server.
-BACKUP_PUBLIC_KEY_PATH="./backup-public.pem"
+BACKUP_KEYS_DIR="./backup-keys"
 # BACKUP_S3_ENDPOINT=""
 # BACKUP_S3_REGION="auto"
 # BACKUP_S3_BUCKET=""
@@ -179,14 +179,12 @@ DOMAIN="$(env_get DOMAIN)"
 grep -q '^COMPOSE_FILE=' "$ENV_FILE" || env_set COMPOSE_FILE "docker-compose.yml:deploy/compose.production.yml"
 grep -q '^COMPOSE_PROJECT_NAME=' "$ENV_FILE" || env_set COMPOSE_PROJECT_NAME geberit
 
-# The backup service mounts the public key; a missing file would be created
-# by Docker as an empty directory with the same name.
-key_path="$(env_get BACKUP_PUBLIC_KEY_PATH)"; key_path="${key_path:-./backup-public.pem}"
-if [ ! -f "$key_path" ]; then
-  if [ -e "$key_path" ]; then
-    die "$key_path exists but is not a file (Docker makes a directory when the key is missing). Remove it and put the public key there."
-  fi
-  warn "No backup public key at $key_path: backups stay on this server only. deploy/README.md, step 5."
+# The owner's public key for off-site backups lives in a folder of its own
+# (docker-compose.yml says why a folder).
+keys_dir="$(env_get BACKUP_KEYS_DIR)"; keys_dir="${keys_dir:-./backup-keys}"
+install -d -m 0755 "$keys_dir"
+if [ ! -s "$keys_dir/backup-public.pem" ]; then
+  warn "No backup public key in $keys_dir/: backups stay on this server only. deploy/README.md, step 5."
 fi
 
 # ── 3. Build, back up, migrate, start ────────────────────────────────────────
@@ -207,8 +205,9 @@ fi
 
 if [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then
   say "Backing up before changing anything"
-  if [ -f "$key_path" ]; then docker compose run --rm backup; else
-    warn "Skipped: the backup service needs the public key file."; fi
+  # Always: without the public key the copy stays on this server, which is
+  # still a copy to go back to if the update goes wrong.
+  docker compose run --rm backup
 fi
 
 # The images we do not build — PostgreSQL, Meilisearch, Caddy — get their

@@ -22,3 +22,4 @@ docker-compose.yml
 
 # Backup keys: the private one must never be baked into an image.
 *.pem
+backup-keys

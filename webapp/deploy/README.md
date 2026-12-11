@@ -100,8 +100,8 @@ npm run backup:keygen -- ~/geberit-keys
 
 - `backup-private.pem` — **лише у вас**: менеджер паролів + флешка в сейфі.
   Загубите — жодну копію вже не прочитати.
-- `backup-public.pem` — скопіюйте на сервер:
-  `scp ~/geberit-keys/backup-public.pem root@<IP>:/opt/geberit/webapp/`
+- `backup-public.pem` — скопіюйте на сервер у теку `backup-keys`:
+  `scp ~/geberit-keys/backup-public.pem root@<IP>:/opt/geberit/webapp/backup-keys/`
 
 У сховищі створіть бакет, правило «видаляти об'єкти старші за 30 днів»,
 **увімкніть версіонування або Object Lock** (тоді навіть той, хто захопить

@@ -393,7 +393,8 @@ jobs:
         run: |
           set -eo pipefail
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/private.pem"
-          openssl pkey -in "$RUNNER_TEMP/private.pem" -pubout -out backup-public.pem
+          sudo mkdir -p backup-keys
+          openssl pkey -in "$RUNNER_TEMP/private.pem" -pubout | sudo tee backup-keys/backup-public.pem >/dev/null
           sudo deploy/install.sh --no-system --no-build 2>&1 | tee "$RUNNER_TEMP/update.log"
           grep -q "Backing up before changing anything" "$RUNNER_TEMP/update.log"
           grep -q "geberit-.*\.dump" "$RUNNER_TEMP/update.log"

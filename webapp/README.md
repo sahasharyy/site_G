@@ -891,7 +891,7 @@ object storage at another provider** (R2, B2, S3, MinIO):
   AES-256-GCM key per dump). The server holds only the public key: a
   compromised server can make new backups but cannot read old ones.
   `npm run backup:keygen -- <dir>` makes the pair — `backup-public.pem` goes
-  on the server, `backup-private.pem` stays **with the owner, off the
+  on the server (into `webapp/backup-keys/`), `backup-private.pem` stays **with the owner, off the
   server**: it is the only way to read a backup, and losing it loses them all.
 - **Never unencrypted:** with a store configured and no readable key, the run
   fails before dumping anything.

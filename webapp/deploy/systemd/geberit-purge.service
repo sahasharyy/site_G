@@ -1,0 +1,9 @@
+[Unit]
+Description=Geberit store: erase personal data past its retention period
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+ExecStart=/usr/bin/docker compose run --rm migrate npm run purge:personal-data

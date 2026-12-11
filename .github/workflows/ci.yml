@@ -1,0 +1,405 @@
+name: CI
+
+# Every push and every pull request. A check that only runs on the default
+# branch reports a problem after it is already there.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+# A newer push to the same branch makes the previous run irrelevant.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+# Read-only unless a job asks for more (threat assessment): a step that runs
+# third-party code — an action, an npm install script — gets a token that
+# cannot push code or publish. Only the image job may write packages.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, types, tests, build
+    # Pinned, not ubuntu-latest: latest moved to 26.04, whose archive has only
+    # the PostgreSQL 18 client, and the backups must be made and test-restored
+    # with the 16 client that matches production (docker-compose.yml).
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: webapp
+
+    services:
+      # The suites that matter are transactional and referential; they need a
+      # real database. Each database-backed suite creates and drops its own,
+      # which is why the superuser is used rather than a restricted role.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: geberit
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      # Typo tolerance, atomic index swaps and article normalisation are
+      # properties of Meilisearch; a mock would not test them at all.
+      search:
+        image: getmeili/meilisearch:v1.22
+        env:
+          MEILI_MASTER_KEY: ci-master-key-not-a-secret
+          MEILI_NO_ANALYTICS: "true"
+        ports: ["7700:7700"]
+        options: >-
+          --health-cmd "curl -fsS http://localhost:7700/health || exit 1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/geberit
+      MEILI_HOST: http://127.0.0.1:7700
+      MEILI_API_KEY: ci-master-key-not-a-secret
+      SITE_URL: http://127.0.0.1:3000
+      # Not a secret: it signs sessions for a database destroyed when the job
+      # ends. The check that matters is that the app refuses to start without
+      # one at all.
+      ADMIN_SESSION_SECRET: ci-only-session-secret-0123456789abcdef
+      MANAGER_EMAIL: manager@ci.invalid
+      DEV_INBOX_DIR: var/dev-inbox
+      # pg_dump/pg_restore matching the server's major (see "PostgreSQL client").
+      PG_BIN_DIR: /usr/lib/postgresql/16/bin
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      # devDependencies included deliberately: the Prisma CLI lives there.
+      - name: Install
+        run: npm ci
+
+      # The runner's default pg_dump is newer than PostgreSQL 16, and its dumps
+      # do not restore into 16 (`SET transaction_timeout`). Both the backup
+      # tests and the backup step need the client that matches the server.
+      - name: PostgreSQL client
+        run: |
+          test -x "$PG_BIN_DIR/pg_dump" || { sudo apt-get update && sudo apt-get install -y postgresql-client-16; }
+          "$PG_BIN_DIR/pg_dump" --version
+
+      - name: Schema
+        run: |
+          npx prisma migrate deploy
+          npm run verify:schema
+
+      - name: Lint
+        run: npx eslint
+
+      - name: Types
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
+
+      # The end-to-end suites need a catalogue: the repository's own fixtures,
+      # loaded through the real import gateway.
+      - name: Load the test catalogue
+        run: |
+          npm run load:fixtures
+          npm run reindex
+
+      - name: Build
+        run: npm run build
+
+      # The file tracer decides what ships in the image, and once shipped the
+      # dev mail inbox and every CSV in the repository with a clean build log.
+      - name: Bundle contents
+        run: npm run check:bundle
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the server
+        run: |
+          npm run start &
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3000/uk && exit 0
+            sleep 1
+          done
+          echo "the server never became ready"
+          exit 1
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Indexing policy
+        run: npm run check:indexing
+
+      # The whole backup loop against the database the tests just used:
+      # dump, restore into a scratch database, compare every table. A backup
+      # script that only ever runs on the production server is first tested
+      # on the day it is needed.
+      - name: Backup and restore
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/backups
+        run: npm run backup:db
+
+      # Reports rather than fixes: npm audit fix has twice proposed downgrading
+      # Prisma to 6.x, which would undo the schema and the driver adapter.
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    needs: check
+    permissions:
+      contents: read
+      packages: write
+
+    # The image is not only built but run: against a real database and search
+    # index, as the non-root user it ships with. Building proves the Dockerfile
+    # compiles; it took running the bundle as that user to find that it could
+    # not write its own runtime directory.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: geberit
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      search:
+        image: getmeili/meilisearch:v1.22
+        env:
+          MEILI_MASTER_KEY: ci-master-key-not-a-secret
+          MEILI_NO_ANALYTICS: "true"
+        ports: ["7700:7700"]
+        options: >-
+          --health-cmd "curl -fsS http://localhost:7700/health || exit 1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/geberit
+      MEILI_HOST: http://127.0.0.1:7700
+      MEILI_API_KEY: ci-master-key-not-a-secret
+      ADMIN_SESSION_SECRET: ci-only-session-secret-0123456789abcdef
+      SITE_URL: http://127.0.0.1:3000
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      # Registry names must be lowercase; this repository's name is not.
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Build the runtime image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: webapp
+          load: true
+          tags: geberit-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build the migrator image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: webapp
+          target: migrator
+          load: true
+          tags: geberit-migrator:ci
+          cache-from: type=gha
+
+      - name: Build the backup image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: webapp
+          target: backup
+          load: true
+          tags: geberit-backup:ci
+          cache-from: type=gha
+
+      - name: Run the image
+        run: |
+          set -x
+          # Migrations, seed and search index, as `docker compose run --rm migrate` does.
+          docker run --rm --network host -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY geberit-migrator:ci
+
+          # The app's own search key, made as the README says — the app then
+          # runs with it, not with the master key.
+          APP_KEY=$(docker run --rm --network host -e MEILI_HOST -e MEILI_MASTER_KEY=$MEILI_API_KEY \
+            geberit-migrator:ci npm run -s meili:key | sed -n 's/^MEILI_API_KEY="\(.*\)"$/\1/p')
+          test -n "$APP_KEY"
+
+          # The runtime directory is writable by the user the image runs as.
+          docker run --rm --entrypoint sh geberit-web:ci -c 'id && touch /app/var/probe && echo "/app/var is writable"'
+
+          # No secret, no start — refused by the entrypoint, non-zero.
+          if docker run --rm --network host -e DATABASE_URL geberit-web:ci; then
+            echo "the container started without ADMIN_SESSION_SECRET"; exit 1
+          fi
+
+          # Nothing from var/, test/ or .env made it into the image.
+          docker run --rm --entrypoint sh geberit-web:ci -c \
+            'found=$(find /app -path /app/node_modules -prune -o \( -name "*.eml" -o -name "*.csv" -o -name ".env*" -o -path "/app/test" \) -print); [ -z "$found" ] || { echo "$found"; exit 1; }'
+
+          # As docker-compose.yml runs it: exposed directly, no proxy in front.
+          docker run -d --name web --network host \
+            -e DATABASE_URL -e MEILI_HOST -e MEILI_API_KEY="$APP_KEY" -e ADMIN_SESSION_SECRET -e SITE_URL \
+            -e TRUSTED_PROXY_COUNT=0 \
+            -e RESEND_API_KEY=re_ci_never_used -e MANAGER_EMAIL=manager@example.com -e MAIL_FROM=shop@example.com \
+            geberit-web:ci
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3000/uk && break
+            sleep 1
+          done
+          for path in /uk /uk/catalog "/uk/catalog?q=sigma" /en/catalog /admin/login /robots.txt /sitemap/uk.xml; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$path")
+            echo "$code $path"
+            [ "$code" = 200 ] || { docker logs web; exit 1; }
+          done
+          # No startup complaint: the rate-limit address is configured, and the
+          # image really starts the server with peer-address.cjs preloaded.
+          if docker logs web 2>&1 | grep -F "[startup]"; then exit 1; fi
+
+          # The container's own health check, as compose runs it.
+          docker exec web node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+      # The backup image does the whole loop against the database the app just
+      # used: dump, test-restore, encrypt to a public key, send to object
+      # storage (a stand-in here) — and the copy that arrives decrypts to a
+      # real dump with the private key, using the same image.
+      - name: Back up off the server, and read it back
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/keys" "$RUNNER_TEMP/store"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/keys/private.pem"
+          openssl pkey -in "$RUNNER_TEMP/keys/private.pem" -pubout -out "$RUNNER_TEMP/keys/public.pem"
+          node webapp/test/helpers/fake-s3.mjs "$RUNNER_TEMP/store" 9000 > "$RUNNER_TEMP/fake-s3.log" 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null -X PUT http://127.0.0.1:9000/probe && break; sleep 1; done
+          cat "$RUNNER_TEMP/fake-s3.log"
+          docker run --rm --network host -e DATABASE_URL \
+            -e BACKUP_S3_ENDPOINT=http://127.0.0.1:9000 -e BACKUP_S3_BUCKET=backups -e BACKUP_S3_FORCE_PATH_STYLE=1 \
+            -e BACKUP_S3_ACCESS_KEY_ID=ci -e BACKUP_S3_SECRET_ACCESS_KEY=ci-not-a-secret \
+            -e BACKUP_PUBLIC_KEY_FILE=/keys/public.pem -v "$RUNNER_TEMP/keys:/keys:ro" \
+            geberit-backup:ci
+          enc=$(ls "$RUNNER_TEMP/store/backups/"*.dump.enc)
+          # Checked inside the container: the restored file is root's, mode 0600.
+          docker run --rm -v "$RUNNER_TEMP/keys:/keys:ro" -v "$RUNNER_TEMP/store:/store" geberit-backup:ci \
+            sh -c "npm run -s backup:decrypt -- /keys/private.pem /store/backups/$(basename "$enc") /store/restored.dump \
+              && head -c 5 /store/restored.dump | grep -q PGDMP && echo 'the copy off the server decrypts to a PostgreSQL archive'"
+
+      - name: Log in to the registry
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Published only from the default branch, from the cache the build
+      # above just filled.
+      - name: Publish
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: webapp
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+
+  deploy:
+    name: Deploy rehearsal — install, then update
+    # deploy/install.sh as the owner will run it on a server, on a machine with
+    # nothing of ours on it: the real Dockerfile, the production compose file,
+    # Caddy in front. Only the server-wide part (packages, firewall, systemd
+    # timers) is skipped — a CI runner is not ours to firewall.
+    runs-on: ubuntu-24.04
+    needs: check
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: First install
+        run: |
+          set -eo pipefail
+          sudo DOMAIN=localhost MANAGER_EMAIL=manager@example.com deploy/install.sh --no-system 2>&1 | tee "$RUNNER_TEMP/install.log"
+          grep -q "https://localhost/uk answers 200" "$RUNNER_TEMP/install.log"
+          grep -q "Password:" "$RUNNER_TEMP/install.log"
+          # The secrets file is root's alone.
+          [ "$(sudo stat -c '%a %U' .env)" = "600 root" ]
+
+      - name: Only the proxy faces the network
+        run: |
+          set -eo pipefail
+          # The app answers on loopback only (for Caddy), never on an address
+          # another machine could reach; HTTP redirects to HTTPS; HSTS.
+          [ "$(sudo docker compose port web 3000)" = "127.0.0.1:3000" ]
+          bridge=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          if curl -s -o /dev/null --max-time 5 "http://$bridge:3000/"; then echo "port 3000 answers on $bridge"; exit 1; fi
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/uk)" = 308 ]
+          curl -skI https://localhost/uk | grep -qi '^strict-transport-security: max-age='
+          # Database and search answer on loopback only (for the SSH tunnel).
+          sudo docker compose ps --format '{{.Service}} {{.Ports}}' | tee "$RUNNER_TEMP/ports"
+          if grep -E '^(db|search) .*0\.0\.0\.0' "$RUNNER_TEMP/ports"; then exit 1; fi
+          # The rate limits see the caller, not a forged header.
+          sudo docker compose exec -T web printenv TRUSTED_PROXY_COUNT | grep -qx 1
+
+      - name: The rate limits tell callers apart
+        run: |
+          set -eo pipefail
+          # Two clients at two addresses. Behind a published port Caddy saw both
+          # as Docker's gateway, so one client's ten wrong passwords locked out
+          # the other; on the host network each is itself (load test).
+          gw=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          login() {
+            docker exec "$1" curl -sk -o /dev/null -w '%{http_code}' --resolve "localhost:443:$gw" \
+              -X POST https://localhost/api/admin/login -H 'content-type: application/json' \
+              -H 'origin: https://localhost' --data '{"username":"admin","password":"wrong-password"}'
+          }
+          docker run -d --rm --name client-a --entrypoint sleep curlimages/curl:8.11.1 300 >/dev/null
+          docker run -d --rm --name client-b --entrypoint sleep curlimages/curl:8.11.1 300 >/dev/null
+          for i in $(seq 1 11); do last=$(login client-a); done
+          echo "client a, 11th attempt: $last"; [ "$last" = 429 ]
+          other=$(login client-b); echo "client b, first attempt: $other"; [ "$other" = 401 ]
+          docker stop client-a client-b >/dev/null
+
+      - name: Update — backs up first, prints no password
+        run: |
+          set -eo pipefail
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/private.pem"
+          openssl pkey -in "$RUNNER_TEMP/private.pem" -pubout -out backup-public.pem
+          sudo deploy/install.sh --no-system --no-build 2>&1 | tee "$RUNNER_TEMP/update.log"
+          grep -q "Backing up before changing anything" "$RUNNER_TEMP/update.log"
+          grep -q "geberit-.*\.dump" "$RUNNER_TEMP/update.log"
+          if grep -q "Password:" "$RUNNER_TEMP/update.log"; then exit 1; fi
+          grep -q "https://localhost/uk answers 200" "$RUNNER_TEMP/update.log"
+
+      - name: Logs
+        if: failure()
+        run: sudo docker compose logs --no-color | tail -200

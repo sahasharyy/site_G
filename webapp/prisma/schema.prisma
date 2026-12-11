@@ -1,0 +1,659 @@
+// Geberit Store — data model
+//
+// Source of truth: docs/data-contract-v1.2.md. Where this file and the
+// contract disagree, the contract is right and this file is a bug.
+//
+// PostgreSQL only (CLAUDE.md, "Жорсткі заборони"). The connection string comes
+// from DATABASE_URL via prisma.config.ts; the app connects through the
+// @prisma/adapter-pg driver adapter, which Prisma 7 requires.
+//
+// ── The one structural idea in here ──────────────────────────────────────────
+// Automatic data (imported from the accounting system) and manual data (typed
+// by a human in the admin panel) never share a table. The import writes
+// Product, Stock, Attribute, Media and Translation; it has no column to write
+// on Content, and no business touching Product.isPublished or PriceOverride.
+// That separation is the whole reason for the table split — CLAUDE.md requires
+// it to be structural, "а не на рівні дисципліни".
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── Enumerations ─────────────────────────────────────────────────────────────
+
+/// Contract §4, column `lifecycle`.
+enum Lifecycle {
+  ACTIVE
+  DISCONTINUED
+  REPLACED
+}
+
+/// Contract §4, column `unit`: шт | компл | м | упак.
+enum Unit {
+  PIECE
+  SET
+  METRE
+  PACK
+}
+
+/// Interface and catalogue locales. `uk` is the default and canonical one.
+enum Locale {
+  uk
+  en
+  ru
+}
+
+/// Which entity a Translation or Content row belongs to.
+enum EntityType {
+  PRODUCT
+  CATEGORY
+}
+
+/// Contract §7, column `type`.
+enum MediaType {
+  PHOTO
+  SCHEME
+  MANUAL
+  DATASHEET
+}
+
+/// Contract §4: the Kyiv warehouse and goods in transit are counted separately.
+/// Open question 2 of the contract asks whether further warehouses appear; this
+/// is an enum rather than a free string so that adding one is a deliberate act.
+enum Warehouse {
+  KYIV
+  TRANSIT
+}
+
+/// How the customer wants the goods delivered. Nova Poshta, the company's own
+/// courier inside Kyiv, or self-pickup.
+enum ShipMethod {
+  NP
+  COURIER
+  PICKUP
+}
+
+/// Fulfilment state of a customer request. The site does not issue invoices —
+/// a manager picks the request up and works in 1C, so these track the manager's
+/// progress, not a payment.
+enum RequestStatus {
+  NEW
+  IN_PROGRESS
+  INVOICED
+  CLOSED
+  CANCELLED
+}
+
+/// Which of the six exchange files an import run concerns (contract §§4–8a).
+enum ImportKind {
+  PRODUCTS
+  CATEGORIES
+  ATTRIBUTES
+  MEDIA
+  TRANSLATIONS
+  PRICE_OVERRIDES
+}
+
+/// Lifecycle of a single import run (contract §9).
+enum ImportStatus {
+  /// Parsed and validated, waiting for a human to confirm. Price overrides
+  /// always stop here (contract §8a.3); other files stop here when Level 3
+  /// flags a volume anomaly.
+  PENDING
+  /// Rejected at Level 1, or at Level 2 by a file-wide rule such as
+  /// `vat_included ≠ 1`, or by the >5 % rejected-rows rule. Nothing was written.
+  REJECTED
+  /// Written to the database inside a transaction.
+  APPLIED
+  /// Undone from the matching ImportSnapshot.
+  ROLLED_BACK
+}
+
+enum AdminRole {
+  OWNER
+  EDITOR
+}
+
+// ── Catalogue: automatic data ────────────────────────────────────────────────
+
+/// A catalogue position, keyed by the manufacturer's article.
+///
+/// Every column here except `categoryId`, `isPublished` and the `missing*`
+/// bookkeeping is overwritten wholesale by each `products` import — the feed is
+/// a full snapshot and incremental import is not supported (contract §2).
+model Product {
+  /// Surrogate key. `article` is the business key but must never be relied on
+  /// as a primary key: it is a manufacturer string and is not ours to control.
+  id String @id @default(cuid())
+
+  /// Exactly as printed by the manufacturer: `115.770.SI.5`. Never coerced to a
+  /// number, never re-cased, leading zeros preserved (contract §3).
+  article String @unique
+
+  /// `article` with dots, dashes and spaces removed, upper-cased. Search hits
+  /// this column so that all four written forms of an article resolve to one
+  /// position. Computed on our side, never supplied by the feed.
+  articleNormalized String
+
+  /// Generated once, when the article first appears, and stable thereafter —
+  /// renaming the product must not change the URL. A deliberate change of slug
+  /// obliges a 301 (contract §3).
+  slug String @unique
+
+  /// Ukrainian name from `products.name_uk`. Automatic and not editable in the
+  /// admin panel (contract §10), which is why it sits here rather than in
+  /// Translation: en/ru names have a different source and are editable, so they
+  /// live in Translation. This is the canonical fallback for every locale.
+  nameUk String
+
+  /// Price in EUR, VAT (20 %) already included, two decimals (contract §4).
+  /// Hryvnia is computed at render time from Setting `eur_rate`; it is never
+  /// stored. An active PriceOverride wins over this value.
+  priceEur Decimal @db.Decimal(10, 2)
+
+  lifecycle Lifecycle @default(ACTIVE)
+
+  /// Required by the contract when `lifecycle = REPLACED`. Stored as the raw
+  /// article rather than a relation: the successor may legitimately arrive in a
+  /// later feed, and the referential check at import time (contract §9) is what
+  /// guarantees it resolves.
+  replacedByArticle String?
+
+  unit Unit @default(PIECE)
+
+  /// From the `categories` file: the product series (Sigma, Duofix, AquaClean).
+  collection String?
+
+  /// From the `categories` file. Spare parts and finished goods are searched
+  /// differently and are not mixed in default results (contract §5).
+  isSparePart Boolean @default(false)
+
+  /// One product belongs to exactly one category (contract §5). Nullable only
+  /// because `products` is imported before `categories`; a position with no
+  /// category is a data gap, not a valid state.
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  /// MANUAL. Set in the admin panel; an editor who unpublishes a position must
+  /// stay unpublished across the next feed (contract §2). Default false: a
+  /// freshly imported position is not exposed until someone has looked at it.
+  ///
+  /// One asymmetry, and it is deliberate. The import may **clear** this flag,
+  /// and only in one circumstance: when an article vanishes from the feed it is
+  /// taken off the storefront, as the contract requires. Nothing in the import
+  /// path can ever set it to true.
+  isPublished Boolean @default(false)
+
+  /// True when the article was absent from the most recent `products` feed. The
+  /// position is unpublished but never deleted (contract §2).
+  missingInFeed Boolean @default(false)
+
+  /// Consecutive feeds in which the article was absent. At three the contract
+  /// requires it be flagged for manual review. Automatic deletion never happens.
+  missingFeedCount Int @default(0)
+
+  /// `products.updated_at` — the date the feed was exported. It is identical
+  /// for every row in a file and says nothing about this position changing.
+  feedUpdatedAt DateTime? @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stock         Stock[]
+  attributes    Attribute[]
+  media         Media[]
+  content       Content[]
+  priceOverride PriceOverride?
+  requestItems  OrderRequestItem[]
+
+  @@index([articleNormalized])
+  @@index([categoryId])
+  @@index([lifecycle])
+  @@index([isPublished])
+  @@index([collection])
+}
+
+/// On-hand quantity per warehouse, plus the expected arrival date.
+/// Replaced wholesale by every `products` import.
+model Stock {
+  id        String    @id @default(cuid())
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse
+  qty       Int       @default(0)
+
+  /// `products.eta` — expected restock date, meaningful when `qty = 0`.
+  eta DateTime? @db.Date
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, warehouse])
+  @@index([productId])
+}
+
+/// Category tree, at most three levels deep (contract §5).
+///
+/// The depth limit is enforced by the import gateway rather than by the
+/// database: `category_path` is validated on the way in, so a fourth level is
+/// rejected as bad data instead of being silently stored.
+model Category {
+  id String @id @default(cuid())
+
+  /// Full `category_path` as it arrives in the feed, e.g. `Інсталяції/Duofix`.
+  /// Unique, and the key an import matches on.
+  path String @unique
+
+  /// URL segment for this level only. Stable, like a product slug.
+  slug String @unique
+
+  /// Ukrainian name — same reasoning as Product.nameUk. en/ru go to Translation.
+  nameUk String
+
+  /// 1, 2 or 3.
+  level Int
+
+  parentId String?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[] @relation("CategoryTree")
+
+  order Int @default(0)
+
+  products Product[]
+
+  @@index([parentId])
+  @@index([level])
+}
+
+/// Vertical attribute model: one row is one attribute of one position
+/// (contract §6). Replaces the five hard-coded spec keys of the old schema.
+///
+/// `key` is snake_case Latin from the key dictionary; numeric attributes carry
+/// the bare number in `value` and the unit in `unit`, normalised to mm/l/kg so
+/// that range facets work (contract §6.2). `compatible_with` uses this table
+/// too, repeated once per compatible article (contract §6.3).
+model Attribute {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  key   String
+  value String
+
+  /// мм | л | кг | бар — only for numeric attributes.
+  unit String?
+
+  order Int @default(0)
+
+  @@unique([productId, key, value])
+  @@index([productId])
+  @@index([key, value])
+}
+
+/// Product imagery and documents (contract §7).
+///
+/// Only the URL is stored. Binary data in the database is forbidden
+/// (CLAUDE.md): ~8 000 files belong in object storage behind a CDN.
+model Media {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  /// The manufacturer's URL, as it arrived in the `media` file. Kept even after
+  /// mirroring, so a derivative can always be rebuilt from its source.
+  url       String
+  sortOrder Int       @default(1)
+  type      MediaType @default(PHOTO)
+
+  // ── Mirroring (E1) ─────────────────────────────────────────────────────────
+  // Populated only by `scripts/mirror-media.ts`, which refuses to run until
+  // the legal question about the manufacturer's photography has an answer
+  // (roadmap §2.1). Until then these stay null and the storefront serves the
+  // original URL — exactly the behaviour to fall back to.
+
+  /// Key of the mirrored original inside our object storage.
+  storageKey String?
+  mirroredAt DateTime?
+
+  /// Intrinsic size, so a browser can reserve the space before the file arrives.
+  width  Int?
+  height Int?
+
+  /// Widths of the WebP derivatives that exist. Empty means none, and srcset
+  /// is not emitted — pointing a browser at derivatives that do not exist would
+  /// be worse than serving one large original.
+  variants Int[] @default([])
+
+  @@unique([productId, url])
+  @@index([productId])
+  @@index([mirroredAt])
+}
+
+// ── Translations and editorial content ───────────────────────────────────────
+
+/// Entity → locale → field → value (contract §8).
+///
+/// Deliberately not one column per language: at three locales every new field
+/// multiplies by three, and so does every migration. Ukrainian is not stored
+/// here — it is the canonical value on the entity itself and the fallback when
+/// a translation is missing. A page is never served empty.
+model Translation {
+  id         String     @id @default(cuid())
+  entityType EntityType
+  /// The entity's surrogate `id` — never its article. Articles belong to the
+  /// manufacturer; this key has to stay ours.
+  entityId   String
+  locale     Locale
+  field      String
+  value      String
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([entityType, entityId, locale, field])
+  @@index([entityType, entityId])
+}
+
+/// Long-form descriptions and SEO metadata — MANUAL data, admin panel only.
+///
+/// Kept apart from Product for the reason at the top of this file: there is no
+/// column here for an import to overwrite. Descriptions and meta tags are never
+/// carried in the exchange files, in any language (contract §8).
+model Content {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  locale    Locale
+
+  description     String? @db.Text
+  metaTitle       String?
+  metaDescription String?
+
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@unique([productId, locale])
+  @@index([productId])
+}
+
+// ── Prices ───────────────────────────────────────────────────────────────────
+
+/// A point correction to a price, outranking `Product.priceEur`
+/// (contract §8a).
+///
+/// A full `products` import does not clear these — that is precisely their
+/// purpose. Because that makes them a second source of truth for price, the
+/// contract pairs them with three safeguards: a mandatory preview before
+/// applying, an expiry date, and a dedicated admin screen listing every active
+/// override so open-ended ones can be reviewed.
+///
+/// Keyed by `article`, not by product id, because the file that carries them is
+/// written by hand against manufacturer articles. One active override per
+/// article: re-importing the same article overwrites the previous one
+/// (contract §8a.4).
+model PriceOverride {
+  id      String  @id @default(cuid())
+  article String  @unique
+  product Product @relation(fields: [article], references: [article], onDelete: Cascade)
+
+  priceEur Decimal @db.Decimal(10, 2)
+
+  /// Automatic removal date. Null means open-ended — the case the admin panel
+  /// has to surface, because it is the likeliest source of silent drift from
+  /// the accounting system.
+  validUntil DateTime? @db.Date
+
+  /// Per-position EUR→UAH rate. Normally null, meaning the global rate from
+  /// Setting `eur_rate` applies. Present because suppliers demonstrably do use
+  /// special rates (contract §8a.2).
+  rateOverride Decimal? @db.Decimal(12, 6)
+
+  /// Why the price was changed. Goes into the import journal.
+  comment String?
+
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([validUntil])
+}
+
+// ── Customer requests ────────────────────────────────────────────────────────
+
+/// A request for a quote, not an order (CLAUDE.md, "Модель замовлення").
+///
+/// The site does not take payment, does not compute delivery cost and does not
+/// issue invoices. The customer assembles a basket and leaves their details;
+/// the request reaches a manager by e-mail and in the admin panel, and the
+/// manager continues in 1C by hand. There are deliberately no payment-method,
+/// delivery-cost or discount columns here.
+model OrderRequest {
+  id        String        @id @default(cuid())
+  no        String        @unique
+  createdAt DateTime      @default(now())
+  status    RequestStatus @default(NEW)
+
+  // Contact details.
+  //
+  // Nullable because erasure has to be real (D3). A request whose personal data
+  // has been removed — on the customer's request, or by the retention rule —
+  // genuinely has no name and no phone number; storing "deleted" or an empty
+  // string there would be a record that still looks like a person.
+  name  String?
+  phone String?
+  email String?
+
+  // Invoicing details, for the manager to raise the invoice in 1C.
+  company String?
+  edrpou  String?
+
+  // Delivery.
+  ship    ShipMethod
+  city    String?
+  branch  String?
+  address String?
+
+  comment String?
+
+  /// Set when the contact and invoicing fields were erased. The request itself
+  /// survives — its number, date, status and lines are business records and
+  /// carry nothing personal — so a manager's history does not develop holes.
+  anonymizedAt DateTime?
+
+  items  OrderRequestItem[]
+  access RequestAccess[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([anonymizedAt])
+}
+
+/// What somebody did with a request's personal data.
+enum RequestAccessAction {
+  /// Opened the request and saw the contact details.
+  VIEW
+  /// Changed the fulfilment status.
+  STATUS_CHANGE
+  /// Erased the personal fields deliberately.
+  ERASE
+  /// Erased by the retention rule rather than by a person.
+  EXPIRE
+  /// Removed the record entirely.
+  DELETE
+}
+
+/// Who looked at a customer's personal data, and when (D3).
+///
+/// CLAUDE.md requires a journal of access to the contacts and invoicing details
+/// in a request. A separate table with its own lifetime: the journal has to
+/// **outlive the record it describes**, or erasing a request would also erase
+/// the evidence of who had read it — the one thing such a journal is for.
+model RequestAccess {
+  id String @id @default(cuid())
+
+  /// Null once the request is gone; `requestNo` keeps the entry meaningful.
+  requestId String?
+  request   OrderRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+
+  /// The human-readable number, copied so the entry survives deletion. Not
+  /// personal data: it identifies a request, not a person.
+  requestNo String
+
+  /// The admin account that acted, by username.
+  actor  String
+  action RequestAccessAction
+  at     DateTime            @default(now())
+  ip     String?
+
+  @@index([requestId])
+  @@index([at])
+  @@index([actor])
+}
+
+/// One line of a request, with the price snapshotted as it was shown.
+///
+/// The snapshot is indicative only: the binding price is the one on the invoice
+/// the manager issues, which is why no total is stored — there is nothing here
+/// that a customer could hold us to.
+model OrderRequestItem {
+  id        String       @id @default(cuid())
+  requestId String
+  request   OrderRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  /// Null once the product is deleted; the snapshot columns keep the request
+  /// readable regardless.
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  articleSnap  String
+  nameSnap     String
+  priceEurSnap Decimal @db.Decimal(10, 2)
+  qty          Int
+
+  @@index([requestId])
+}
+
+// ── Configuration, import bookkeeping, admins ────────────────────────────────
+
+/// Key/value site settings. Holds `eur_rate`, the EUR→UAH rate that turns
+/// stored euro prices into displayed hryvnia, updated by hand every few
+/// quarters.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+/// State captured immediately before an import is applied, so that a bad import
+/// can be undone as a single action.
+///
+/// The snapshot covers the database *and* the search index together: rolling
+/// back one without the other leaves the storefront and the search results
+/// disagreeing (contract §9).
+model ImportSnapshot {
+  id        String     @id @default(cuid())
+  kind      ImportKind
+  createdAt DateTime   @default(now())
+  createdBy String?
+
+  /// Serialised rows of the tables the import touches.
+  dbState Json
+
+  /// Serialised search-index documents. Null until B1 exists — the rollback
+  /// interface is in place from the start so that it is not bolted on later.
+  searchState Json?
+
+  restoredAt DateTime?
+  restoredBy String?
+
+  logs ImportLog[]
+}
+
+/// One import attempt and its verdict — the journal a human reads when a file
+/// is rejected (contract §9).
+model ImportLog {
+  id       String       @id @default(cuid())
+  kind     ImportKind
+  fileName String
+  status   ImportStatus @default(PENDING)
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  createdBy  String?
+
+  rowsTotal    Int @default(0)
+  rowsAccepted Int @default(0)
+  rowsRejected Int @default(0)
+
+  /// Level 1 / Level 2 findings: one entry per rejected row or file-wide fault.
+  errors Json?
+
+  /// Level 3 figures — the volume deltas that stopped the run, or would have.
+  anomalies Json?
+
+  snapshotId String?
+  snapshot   ImportSnapshot? @relation(fields: [snapshotId], references: [id], onDelete: SetNull)
+
+  @@index([kind, startedAt])
+  @@index([status])
+}
+
+/// Left exactly as it was before the contract rewrite. AdminUser is not part of
+/// the data contract and was not in A2's scope; changing its key type broke
+/// session validation in admin-auth.ts, which types `uid` as a number.
+model AdminUser {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  passwordHash String
+  role         AdminRole @default(EDITOR)
+  createdAt    DateTime  @default(now())
+
+  /// Two-factor sign-in (TOTP, RFC 6238), required of every account. The
+  /// base32 secret the authenticator app holds; null until set up.
+  totpSecret        String?
+  /// Offered at the first sign-in and kept until a code from it is entered,
+  /// so reloading the page shows the same QR code rather than a new one.
+  totpPendingSecret String?
+  /// The 30-second step of the last code accepted: a code is good once.
+  totpLastStep      Int?
+  totpEnabledAt     DateTime?
+
+  sessions AdminSession[]
+}
+
+/// An admin session, held server-side so it can be **revoked** (D1).
+///
+/// A signed stateless token cannot be withdrawn: once issued it is valid until
+/// it expires, so a compromised laptop or a departing employee stays logged in
+/// for as long as the clock says. Keeping the session here means logging it out
+/// is a row update, and the effect is immediate on the next request.
+///
+/// `tokenHash` is an HMAC of the cookie's token keyed with ADMIN_SESSION_SECRET,
+/// never the token itself. Reading this table therefore does not hand anyone a
+/// working session, and the pepper means a database dump alone is not enough to
+/// forge one either.
+model AdminSession {
+  /// HMAC-SHA256 of the token the cookie carries. The primary key, so
+  /// validating a session is a single indexed lookup.
+  tokenHash String   @id
+  userId    Int
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  /// Set when the session is withdrawn. Kept rather than deleted so that "who
+  /// was signed in, and until when" stays answerable after the fact.
+  revokedAt DateTime?
+
+  /// Refreshed on use, so an idle session can be told from a live one.
+  lastSeenAt DateTime @default(now())
+  /// Recorded to make a session list legible to the person reviewing it.
+  userAgent  String?
+  ip         String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}

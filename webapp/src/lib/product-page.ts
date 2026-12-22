@@ -64,7 +64,7 @@ export interface ProductPageData {
   compatibleWith: RelatedArticle[];
 }
 
-function availabilityOf(stock: { warehouse: string; qty: number; eta: Date | null }[]): Availability {
+export function availabilityOf(stock: { warehouse: string; qty: number; eta: Date | null }[]): Availability {
   const kyiv = stock.find((s) => s.warehouse === "KYIV");
   const transit = stock.find((s) => s.warehouse === "TRANSIT");
   if ((kyiv?.qty ?? 0) > 0) return { kind: "in_stock", qty: kyiv!.qty };

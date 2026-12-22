@@ -99,6 +99,11 @@ export interface Dictionary {
   searchPlaceholder: string;
   notFoundTitle: string;
   skipToContent: string;
+  consentTitle: string;
+  consentText: string;
+  consentAccept: string;
+  consentDeny: string;
+  consentSettings: string;
   categoriesAndFilters: string;
   notFoundBody: string;
   home: string;
@@ -207,6 +212,11 @@ const uk: Dictionary = {
   searchPlaceholder: "Артикул або назва…",
   notFoundTitle: "Сторінку не знайдено",
   skipToContent: "Перейти до вмісту",
+  consentTitle: "Файли cookie",
+  consentText: "Ми просимо дозволу на cookies {platforms}: щоб бачити, як користуються сайтом, і показувати вам нашу рекламу на інших сайтах. Без згоди сайт працює так само. Рішення можна змінити внизу сторінки.",
+  consentAccept: "Погоджуюсь",
+  consentDeny: "Лише необхідні",
+  consentSettings: "Налаштування cookies",
   categoriesAndFilters: "Категорії та фільтри",
   notFoundBody: "Можливо, посилання застаріло або в ньому помилка. Знайдіть позицію за артикулом чи назвою — або перейдіть до каталогу.",
   home: "Головна",
@@ -310,6 +320,11 @@ const en: Dictionary = {
   searchPlaceholder: "Article number or name…",
   notFoundTitle: "Page not found",
   skipToContent: "Skip to content",
+  consentTitle: "Cookies",
+  consentText: "We ask your permission for {platforms} cookies: to see how the site is used and to show you our advertising on other sites. The site works the same without them. You can change your choice at the bottom of the page.",
+  consentAccept: "I agree",
+  consentDeny: "Necessary only",
+  consentSettings: "Cookie settings",
   categoriesAndFilters: "Categories and filters",
   notFoundBody: "The link may be out of date or mistyped. Search by article number or name — or go to the catalogue.",
   home: "Home",
@@ -413,6 +428,11 @@ const ru: Dictionary = {
   searchPlaceholder: "Артикул или название…",
   notFoundTitle: "Страница не найдена",
   skipToContent: "Перейти к содержимому",
+  consentTitle: "Файлы cookie",
+  consentText: "Мы просим разрешения на cookies {platforms}: чтобы видеть, как пользуются сайтом, и показывать вам нашу рекламу на других сайтах. Без согласия сайт работает так же. Решение можно изменить внизу страницы.",
+  consentAccept: "Согласен",
+  consentDeny: "Только необходимые",
+  consentSettings: "Настройки cookies",
   categoriesAndFilters: "Категории и фильтры",
   notFoundBody: "Возможно, ссылка устарела или в ней ошибка. Найдите позицию по артикулу или названию — или перейдите в каталог.",
   home: "Главная",

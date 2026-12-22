@@ -5,6 +5,8 @@ import { readCart } from "@/lib/cart/cookie";
 import { resolveCart } from "@/lib/cart/lines";
 import { CartTable, DroppedNotice, IndicativeNotice } from "@/components/cart-view";
 import { dictionary, isLocale, localePath, type Locale } from "@/lib/locale";
+import { MarketingEvent } from "@/components/marketing";
+import { cartItems, uah } from "@/lib/marketing/events";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +52,14 @@ export default async function CartPage(props: { params: Promise<{ locale: string
         </div>
       ) : (
         <>
+          <MarketingEvent
+            event={{
+              path: localePath(l, "cart"),
+              name: "view_cart",
+              items: cartItems(cart.lines),
+              value: uah(cart.totalUah),
+            }}
+          />
           <CartTable cart={cart} locale={l} />
           <IndicativeNotice locale={l} />
           <div style={{ display: "flex", gap: 12, marginTop: 24, flexWrap: "wrap" }}>

@@ -10,6 +10,8 @@ import { CatalogResults, CategoryNav, Breadcrumb } from "@/components/catalog-vi
 import { dictionary, fillTemplate, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
 import { indexingFor, robotsMeta } from "@/lib/seo/indexing";
+import { MarketingEvent } from "@/components/marketing";
+import { listingEvent } from "@/lib/marketing/events";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +96,7 @@ export default async function CategoryPage(props: {
 
   return (
     <main style={{ maxWidth: 1240, margin: "0 auto", padding: "40px 24px" }}>
+      <MarketingEvent event={listingEvent(basePath, outcome.hits, Number(rate), l, state.q)} />
       <Breadcrumb trail={category.trail} current={category.nameUk} locale={l} />
       <h1 style={{ font: "600 30px/1.1 var(--font-heading)", letterSpacing: ".02em", marginBottom: 6 }}>
         {category.nameUk}

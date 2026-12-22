@@ -24,6 +24,7 @@ import { readCart, writeCart } from "./cookie";
 import { FIELD_MAX, HONEYPOT_FIELD, validateRequest, type FieldErrors } from "./request-form";
 import { submitRequest } from "./submit";
 import { setFlash } from "./flash";
+import { cartItems, leaveActionEvent } from "@/lib/marketing/events";
 
 /** Echoed back into the form so a customer does not retype everything. */
 const ECHOED = [
@@ -96,5 +97,12 @@ export async function submitRequestAction(form: FormData): Promise<void> {
   // than on the confirmation page means a customer who never loads that page
   // still does not send the same lines twice.
   await writeCart([]);
+  // For the platforms the visitor agreed to: articles, the total and the
+  // request's number. Nothing from the form.
+  await leaveActionEvent(() =>
+    outcome.cart
+      ? { name: "generate_lead", items: cartItems(outcome.cart.lines), value: Number(outcome.cart.totalUah), id: outcome.no }
+      : null
+  );
   redirect(`${localePath(locale, "request/sent")}?no=${encodeURIComponent(outcome.no!)}`);
 }

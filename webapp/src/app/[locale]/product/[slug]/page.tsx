@@ -7,6 +7,8 @@ import { ProductView } from "@/components/product-view";
 import { Breadcrumb } from "@/components/catalog-view";
 import { siteUrl, SITE_NAME } from "@/lib/site";
 import { fillTemplate, dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
+import { MarketingEvent } from "@/components/marketing";
+import { uah } from "@/lib/marketing/events";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +122,14 @@ export default async function ProductPage(props: {
     <main style={{ maxWidth: 1240, margin: "0 auto", padding: "40px 24px" }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(productLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(breadcrumbLd) }} />
+      <MarketingEvent
+        event={{
+          path: localePath(l, `product/${p.slug}`),
+          name: "view_item",
+          items: [{ id: p.article, name: p.nameUk, category: p.category?.nameUk, price: uah(p.price.uah), qty: 1 }],
+          value: uah(p.price.uah),
+        }}
+      />
 
       {p.category ? (
         <Breadcrumb

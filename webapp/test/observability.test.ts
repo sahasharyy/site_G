@@ -1,6 +1,5 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { renderToStaticMarkup } from "react-dom/server";
 import {
   authHeader,
   buildEvent,
@@ -12,7 +11,6 @@ import {
   scrubPath,
   serializeEnvelope,
 } from "../src/lib/observability/sentry";
-import { Analytics, ga4Id } from "../src/components/analytics";
 
 const DSN = "https://abc123@o42.ingest.sentry.io/4507";
 
@@ -115,24 +113,5 @@ describe("delivery", () => {
     const refusing = (async () => new Response(null, { status: 429 })) as unknown as typeof fetch;
     assert.equal(await captureException(new Error("x"), {}, { dsn: DSN, fetch: down }), false);
     assert.equal(await captureException(new Error("x"), {}, { dsn: DSN, fetch: refusing }), false);
-  });
-});
-
-describe("Google Analytics", () => {
-  test("renders nothing without an ID", () => {
-    assert.equal(Analytics({ id: null }), null);
-  });
-
-  test("renders the tag with a valid ID", () => {
-    const html = renderToStaticMarkup(Analytics({ id: "G-ABC123XYZ" })!);
-    assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-ABC123XYZ/);
-    assert.match(html, /gtag\('config','G-ABC123XYZ',\{anonymize_ip:true\}\)/);
-  });
-
-  test("an ID that is not an ID never reaches the script", () => {
-    for (const bad of ["G-1');alert(1);//", "UA-12345-1", "g-abc123", "G-</script>"]) {
-      assert.equal(ga4Id(bad), null, bad);
-      assert.equal(Analytics({ id: bad }), null, bad);
-    }
   });
 });

@@ -3,6 +3,7 @@
  */
 
 import Link from "next/link";
+import { ConsentSettings } from "@/components/marketing";
 import { dictionary, localePath, type Locale } from "@/lib/locale";
 
 const label = {
@@ -52,7 +53,8 @@ export function Footer({ locale }: { locale: Locale }) {
           color: "color-mix(in srgb,var(--color-text) 65%,transparent)",
         }}
       >
-        {t.indicativePrice}
+        {t.indicativePrice}{" "}
+        <ConsentSettings locale={locale} />
       </div>
     </footer>
   );

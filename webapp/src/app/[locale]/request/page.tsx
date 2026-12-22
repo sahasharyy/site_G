@@ -6,6 +6,8 @@ import { resolveCart } from "@/lib/cart/lines";
 import { readFlash } from "@/lib/cart/flash";
 import { RequestForm, IndicativeNotice } from "@/components/cart-view";
 import { countPositions, dictionary, isLocale, localePath, type Locale } from "@/lib/locale";
+import { MarketingEvent } from "@/components/marketing";
+import { cartItems, uah } from "@/lib/marketing/events";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +55,14 @@ export default async function RequestPage(props: { params: Promise<{ locale: str
         </div>
       ) : (
         <>
+          <MarketingEvent
+            event={{
+              path: localePath(l, "request"),
+              name: "begin_checkout",
+              items: cartItems(cart.lines),
+              value: uah(cart.totalUah),
+            }}
+          />
           <div className="blueprint" style={{ padding: "14px 16px", marginBottom: 24, fontSize: 14 }}>
             <strong>
               {countPositions(cart.lines.length, l)}

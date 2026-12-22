@@ -10,6 +10,8 @@ import { categoryTree } from "@/lib/catalog-tree";
 import { dictionary, isLocale, localeAlternates, localePath, type Locale } from "@/lib/locale";
 import { siteUrl } from "@/lib/site";
 import { indexingFor, robotsMeta } from "@/lib/seo/indexing";
+import { MarketingEvent } from "@/components/marketing";
+import { listingEvent } from "@/lib/marketing/events";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +71,7 @@ export default async function CatalogPage(props: {
 
   return (
     <main style={{ maxWidth: 1240, margin: "0 auto", padding: "40px 24px" }}>
+      <MarketingEvent event={listingEvent(localePath(l, "catalog"), outcome.hits, Number(rate), l, state.q)} />
       <h1 style={{ font: "600 30px/1.1 var(--font-heading)", letterSpacing: ".02em", marginBottom: 6 }}>
         {state.cat ?? (state.q ? `${t.search}: ${state.q}` : t.catalogue)}
       </h1>

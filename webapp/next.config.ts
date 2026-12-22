@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
   /**
    * Security headers on every response (QA M7 — there were none).
    *
-   * No full script CSP: Next's runtime and the GA4 tag are inline scripts, and
+   * No full script CSP: Next's runtime uses inline scripts, and
    * a policy that has to allow 'unsafe-inline' protects little. What these do
    * protect is concrete: no page can be framed (the admin panel's buttons,
    * including erasing personal data, could otherwise be clickjacked), forms

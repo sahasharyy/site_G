@@ -38,12 +38,12 @@ put strings in the database that no manufacturer ever printed. Set
 there is no default password in the code.
 
 ```bash
-npm test                    # 377 tests — import gateway, pricing, search, URL state, cart, personal data, backups
+npm test                    # 386 tests — import gateway, pricing, search, URL state, cart, personal data, backups
 npm run verify:schema       # schema round-trip against the data contract
 npm run reindex             # rebuild the search index from the database
 npm run check:indexing      # robots/canonical on the running site vs. the policy table
 npm run load:fixtures       # the test catalogue, through the real import gateway
-npm run test:e2e            # 121 tests — the site over HTTP + a real browser with JS off
+npm run test:e2e            # 131 tests — the site over HTTP + a real browser with JS off
 ```
 
 Each of these reads `.env` itself (`--env-file-if-exists`), so they behave the
@@ -823,18 +823,56 @@ a local endpoint, delivered one envelope per failing request, with route and
 stack, and without the phone number and email that were in the query string.
 Not checked: delivery to sentry.io itself, which needs an account.
 
-### Traffic — Google Analytics 4
+### Analytics and advertising — GA4, Google Ads, Meta
 
-Set `GA4_ID` (`G-…`). The tag is rendered by the storefront layout only — the
-admin panel has its own root layout and never loads it. The variable is read
-**per request**, not baked in at build time (no `NEXT_PUBLIC_`), so the one
-image CI builds works in every environment. The ID is validated before it is
-written into a script.
+| Variable | What it switches on |
+|---|---|
+| `GA4_ID` (`G-…`) | Google Analytics 4 |
+| `GOOGLE_ADS_ID` (`AW-…`) | Google Ads: remarketing with the products seen |
+| `GOOGLE_ADS_LEAD_LABEL` | a sent request as a Google Ads conversion, with its value |
+| `META_PIXEL_ID` | Meta Pixel (Facebook, Instagram) |
+| `META_DOMAIN_VERIFICATION` | the domain verification meta tag |
+| `PRODUCT_FEEDS=on` | product feeds for Merchant Center and Meta's catalogue |
 
-> **Not decided here: cookie consent.** GA4 sets cookies. Whether that needs a
-> consent banner first (and what it must say) is a legal question for the
-> owner, not a code one. Until it is answered, leave `GA4_ID` unset in
-> production.
+Read per request, not baked into the image. IDs are checked before use; one
+that is set but malformed is ignored and named at startup.
+
+**Consent first.** With any platform on, visitors see a banner, and until they
+agree nothing third-party loads and no marketing cookie is set — GA4 included.
+Google is told in consent mode v2 (basic mode). Refusing is one click of the
+same weight, and "Cookie settings" in the footer takes consent back: it
+deletes the platforms' cookies and reloads without them.
+
+**What each page reports**
+
+| Page | Google | Meta |
+|---|---|---|
+| every page | page view | `PageView` |
+| product | `view_item` | `ViewContent` |
+| catalogue, category | `view_item_list` | — |
+| search | `view_search_results` (Ads; GA4 counts it itself) | `Search` |
+| added to cart | `add_to_cart` | `AddToCart` |
+| cart / request form | `view_cart` / `begin_checkout` | — / `InitiateCheckout` |
+| request sent | `generate_lead` + the conversion | `Lead` |
+
+A request is a **lead**, not a purchase: the shop takes requests. The request
+number goes along so a conversion is not counted twice. Names, phones and
+addresses never do; the pixel's own collection of clicks and page data is off.
+
+**How it is built.** No client components (CLAUDE.md): a page prints its event as
+data (`MarketingEvent`), and `public/marketing.js` reports it, following
+client-side navigation too. Events from Server Actions travel in a one-minute
+cookie, set only for a visitor who agreed. `test/e2e/marketing.test.ts` checks
+all of it in Chromium with every request to Google and Meta blocked; the server
+needs the made-up IDs CI uses (`.github/workflows/ci.yml`).
+
+**Feeds:** `/feeds/google-uk.xml`, `/feeds/meta-uk.xml` (and `-en`, `-ru`).
+Published positions in production that have a photograph; `id` is the article,
+the same one the events carry. Two files because the platforms spell
+availability differently. English and Russian hold only positions with a name
+in that language. **Off by default:** the feeds hand the manufacturer's
+photographs to advertising platforms, and the right to use them is the open
+question of roadmap §2.1.
 
 ### Search Console
 

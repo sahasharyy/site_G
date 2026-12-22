@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "../globals.css";
-import { Analytics } from "@/components/analytics";
+import { Marketing } from "@/components/marketing";
 import { Footer } from "@/components/footer";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { dictionary, isLocale, localeAlternates, localePath, LOCALES, type Locale } from "@/lib/locale";
@@ -30,8 +30,16 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
     // Search Console ownership, by meta tag (E3). Off unless set. A DNS record
     // on the domain is the better method — it covers every prefix and
     // protocol — and needs nothing from the code at all.
-    ...(process.env.GOOGLE_SITE_VERIFICATION
-      ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+    // Meta asks the same before a domain's events count in its ads.
+    ...(process.env.GOOGLE_SITE_VERIFICATION || process.env.META_DOMAIN_VERIFICATION
+      ? {
+          verification: {
+            ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+            ...(process.env.META_DOMAIN_VERIFICATION
+              ? { other: { "facebook-domain-verification": process.env.META_DOMAIN_VERIFICATION } }
+              : {}),
+          },
+        }
       : {}),
   };
 }
@@ -87,7 +95,7 @@ export default async function LocaleLayout(props: {
           <div id="content" style={{ flex: 1 }}>{props.children}</div>
           <Footer locale={l} />
         </div>
-        <Analytics />
+        <Marketing locale={l} />
       </body>
     </html>
   );

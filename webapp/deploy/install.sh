@@ -161,6 +161,13 @@ REQUEST_RETENTION_DAYS="365"
 # GA4_ID=""
 # GOOGLE_SITE_VERIFICATION=""
 
+# ── Optional: advertising (deploy/README.md, "Реклама") ─────────────────────
+# GOOGLE_ADS_ID="AW-..."
+# GOOGLE_ADS_LEAD_LABEL=""
+# META_PIXEL_ID=""
+# META_DOMAIN_VERIFICATION=""
+# PRODUCT_FEEDS="on"
+
 # ── Backups off the server (README, "Off the server, encrypted") ─────────────
 # The owner's PUBLIC key; the private one never comes to this server.
 BACKUP_KEYS_DIR="./backup-keys"

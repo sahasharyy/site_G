@@ -57,6 +57,10 @@ export async function register() {
     const keyProblem = await meiliKeyProblem(process.env.MEILI_HOST, process.env.MEILI_API_KEY);
     if (keyProblem) console.error(`\n[startup] ${keyProblem}\n`);
 
+    const { marketingConfigProblem } = await import("./lib/marketing/config");
+    const marketingProblem = marketingConfigProblem();
+    if (marketingProblem) console.error(`\n[startup] ${marketingProblem}\n`);
+
     const { mailConfigProblem } = await import("./lib/mail");
     const mailProblem = mailConfigProblem();
     if (mailProblem) console.error(`\n[startup] ${mailProblem}\n`);

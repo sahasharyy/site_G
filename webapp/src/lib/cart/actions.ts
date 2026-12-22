@@ -16,6 +16,8 @@
 
 import { redirect } from "next/navigation";
 import { readCart, writeCart, withAdded, withQuantity, withRemoved } from "./cookie";
+import { resolveCart } from "./lines";
+import { cartItems, leaveActionEvent } from "@/lib/marketing/events";
 import { localePath, isLocale, DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 
 function localeOf(form: FormData): Locale {
@@ -33,7 +35,14 @@ export async function addToCartAction(form: FormData): Promise<void> {
   const article = String(form.get("article") ?? "").trim();
   const locale = localeOf(form);
   if (article) {
-    await writeCart(withAdded(await readCart(), article, qtyOf(form, 1)));
+    const qty = qtyOf(form, 1);
+    await writeCart(withAdded(await readCart(), article, qty));
+    // Priced from the catalogue, not from the form; an article that is not
+    // published resolves to nothing and is not reported.
+    await leaveActionEvent(async () => {
+      const added = await resolveCart(withAdded([], article, qty), locale);
+      return { name: "add_to_cart", items: cartItems(added.lines), value: Number(added.totalUah) };
+    });
   }
 
   // Back where the customer was, so adding from a listing does not throw away

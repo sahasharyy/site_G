@@ -22,7 +22,8 @@ import { erasePersonalData, isExpired, recordAccess } from "./personal-data";
 import { clientIp } from "@/lib/rate-limit";
 import type { AdminRole } from "@/lib/admin-auth";
 import { Prisma } from "@/generated/prisma/client";
-import { indexProducts, searchClient } from "@/lib/search";
+import { indexProducts, reindexAll, searchClient } from "@/lib/search";
+import { publishHidden } from "./bulk-publish";
 
 class NotAllowed extends Error {}
 
@@ -151,6 +152,36 @@ export async function setPublishedAction(form: FormData): Promise<void> {
   const product = await prisma.product.findUnique({ where: { article }, select: { id: true } });
   const indexed = product ? await syncSearchDocument(product.id) : true;
   redirect(`/admin/catalog/${encodeURIComponent(article)}?saved=published${indexed ? "" : "&index=stale"}`);
+}
+
+/**
+ * Publish every hidden position that is fit to be shown — all of them, or
+ * those matching the search the owner was looking at.
+ *
+ * Owner only: one click changes the whole storefront and there is no button
+ * that takes it back. The count comes back from the confirmation screen, so
+ * agreeing to 40 positions cannot publish 4000.
+ */
+export async function publishHiddenAction(form: FormData): Promise<void> {
+  const { who } = await require("OWNER");
+  const q = str(form, "q");
+  const count = Number(str(form, "count"));
+  const query = q ? `&q=${encodeURIComponent(q)}` : "";
+
+  if (!Number.isInteger(count) || count <= 0) redirect(`/admin/catalog?bulk=confirm${query}`);
+  if (!(await publishHidden(prisma, q, count))) redirect(`/admin/catalog?bulk=changed${query}`);
+  console.info(`[admin] ${who} published ${count} positions at once`);
+
+  // Everything customers browse comes from the index, so it is rebuilt aside
+  // and swapped in, as after an import.
+  let indexed = true;
+  try {
+    await reindexAll(prisma, searchClient());
+  } catch (error) {
+    indexed = false;
+    console.error("[admin] published, but the search index was not rebuilt:", error);
+  }
+  redirect(`/admin/catalog?published=${count}${query}${indexed ? "" : "&index=stale"}`);
 }
 
 // ── Descriptions and SEO, in three languages ─────────────────────────────────

@@ -25,6 +25,12 @@ const PASSWORD = "e2e-panel-suite-password";
 
 let prisma: PrismaClient;
 let cookie: string;
+/**
+ * The position these tests hide and show again. The suites run in parallel on
+ * one catalogue and several take its first product, so hiding that one breaks
+ * them; nothing else refers to this one.
+ */
+const HIDEABLE = { article: "388.350.00.1", slug: "388-350-00-1" };
 let userId: number;
 /** Restored in `after`, so a failed run does not leave the catalogue repriced. */
 let originalRate: string | null = null;
@@ -548,21 +554,22 @@ describe("import files of real size (security review)", () => {
 
 describe("publishing and stock reach the listing and the search (QA, second round)", () => {
   const ARTICLE = "111.300.00.5";
-  const listed = async () => {
-    const catalog = await get("/uk/catalog", false);
-    const search = await get(`/uk/catalog?q=${ARTICLE}`, false);
-    return { catalog: catalog.includes(ARTICLE), search: search.includes(`/uk/product/111-300-00-5`) };
-  };
 
   test("an unpublished position leaves the catalogue and the search; republished, it returns", async () => {
-    const page = await get(`/admin/catalog/${ARTICLE}`);
+    const { article, slug } = HIDEABLE;
+    const listed = async () => {
+      const catalog = await get("/uk/catalog", false);
+      const search = await get(`/uk/catalog?q=${article}`, false);
+      return { catalog: catalog.includes(article), search: search.includes(`/uk/product/${slug}`) };
+    };
+    const page = await get(`/admin/catalog/${article}`);
     const action = actionIdFor(page, 'name="published"');
     try {
-      const off = await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, published: "0" });
+      const off = await post(`/admin/catalog/${article}`, { [action]: "", article, published: "0" });
       assert.match(off.headers.get("location") ?? "", /saved=published$/, "the index was not updated");
       assert.deepEqual(await listed(), { catalog: false, search: false }, "still listed after unpublishing — its link is a 404");
     } finally {
-      await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, published: "1" });
+      await post(`/admin/catalog/${article}`, { [action]: "", article, published: "1" });
     }
     assert.deepEqual(await listed(), { catalog: true, search: true });
   });
@@ -585,6 +592,82 @@ describe("publishing and stock reach the listing and the search (QA, second roun
       await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, warehouse: "TRANSIT", qty: "40" });
     }
     assert.match(await card(), /В наявності/);
+  });
+});
+
+describe("publishing every hidden position at once", () => {
+  // Narrowed to one article throughout: the other suites share this catalogue.
+  const ARTICLE = HIDEABLE.article;
+  const SCREEN = `/admin/catalog?bulk=confirm&q=${ARTICLE}`;
+  const isPublished = async () =>
+    (await prisma.product.findUniqueOrThrow({ where: { article: ARTICLE }, select: { isPublished: true } })).isPublished;
+  const publishOne = async (value: "0" | "1") => {
+    const action = actionIdFor(await get(`/admin/catalog/${ARTICLE}`), 'name="published"');
+    await post(`/admin/catalog/${ARTICLE}`, { [action]: "", article: ARTICLE, published: value });
+  };
+
+  test("the owner confirms the number, and the positions reach the listing and the search", async () => {
+    await publishOne("0");
+    try {
+      const list = await get(`/admin/catalog?q=${ARTICLE}`);
+      assert.match(list, /Опублікувати знайдені приховані/, "the button is not offered");
+      assert.doesNotMatch(list, /Так, опублікувати/, "published without a confirmation step");
+
+      const screen = await get(SCREEN);
+      const action = actionIdFor(screen, 'name="count"');
+      assert.match(screen, /name="count" value="1"/);
+
+      // A number that is not the one on the screen publishes nothing.
+      const wrong = await post(SCREEN, { [action]: "", q: ARTICLE, count: "2" });
+      assert.match(wrong.headers.get("location") ?? "", /bulk=changed/);
+      const none = await post(SCREEN, { [action]: "", q: ARTICLE });
+      assert.match(none.headers.get("location") ?? "", /bulk=confirm/);
+      assert.equal(await isPublished(), false, "published without the right confirmation");
+
+      const done = await post(SCREEN, { [action]: "", q: ARTICLE, count: "1" });
+      const location = done.headers.get("location") ?? "";
+      assert.match(location, /published=1/);
+      assert.doesNotMatch(location, /index=stale/, "the search index was not rebuilt");
+      assert.equal(await isPublished(), true);
+      assert.ok((await get("/uk/catalog", false)).includes(ARTICLE), "not in the listing");
+      assert.ok((await get(`/uk/catalog?q=${ARTICLE}`, false)).includes(`/uk/product/${HIDEABLE.slug}`), "not in the search");
+    } finally {
+      if (!(await isPublished())) await publishOne("1");
+    }
+  });
+
+  test("an editor is not offered it, and the action refuses them", async () => {
+    const editorName = `e2e-bulk-editor-${Date.now()}`;
+    const { hashPassword } = await import("../../src/lib/admin-auth");
+    const editor = await prisma.adminUser.create({
+      data: { username: editorName, passwordHash: hashPassword("editor-password-13"), role: "EDITOR", totpSecret: E2E_TOTP_SECRET },
+    });
+    await publishOne("0");
+    try {
+      const login = await fetch(`${BASE}/api/admin/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": `10.47.0.${Math.floor(Math.random() * 200) + 1}` },
+        body: JSON.stringify({ username: editorName, password: "editor-password-13", code: await freshCode(prisma, editorName) }),
+      });
+      assert.equal(login.status, 200);
+      const editorCookie = login.headers.getSetCookie().find((c) => c.startsWith("geberit_admin="))!.split(";")[0];
+
+      const page = await fetch(BASE + SCREEN, { headers: { cookie: editorCookie } });
+      assert.equal(page.status, 200);
+      assert.doesNotMatch(await page.text(), /Так, опублікувати|Опублікувати знайдені/, "the editor is offered bulk publishing");
+
+      const form = new FormData();
+      form.set(actionIdFor(await get(SCREEN), 'name="count"'), "");
+      form.set("q", ARTICLE);
+      form.set("count", "1");
+      const res = await fetch(BASE + SCREEN, { method: "POST", headers: { cookie: editorCookie }, body: form, redirect: "manual" });
+      assert.notEqual(res.status, 303, "an editor's bulk publish was accepted");
+      assert.equal(await isPublished(), false, "an editor published in bulk");
+    } finally {
+      await publishOne("1");
+      await prisma.adminSession.deleteMany({ where: { userId: editor.id } });
+      await prisma.adminUser.delete({ where: { id: editor.id } });
+    }
   });
 });
 

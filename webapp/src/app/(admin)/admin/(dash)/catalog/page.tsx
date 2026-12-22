@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { normalizeArticle } from "@/lib/import";
+import { isOwner } from "@/lib/admin-guard";
+import { publishHiddenAction } from "@/lib/admin/actions";
+import { catalogSearchWhere, planBulkPublish } from "@/lib/admin/bulk-publish";
 import {
   PageTitle,
   Panel,
   Notice,
+  Label,
   Empty,
   tableStyle,
   thStyle,
@@ -36,19 +39,12 @@ export default async function AdminCatalogPage(props: {
   const filter = typeof params.filter === "string" ? params.filter : "";
   const page = Math.max(1, Number.parseInt(String(params.page ?? "1"), 10) || 1);
 
-  const where: Record<string, unknown> = {};
-  if (q) {
-    const normalized = normalizeArticle(q);
-    where.OR = [
-      { articleNormalized: { contains: normalized } },
-      { nameUk: { contains: q, mode: "insensitive" } },
-    ];
-  }
+  const where = catalogSearchWhere(q);
   if (filter === "unpublished") where.isPublished = false;
   if (filter === "published") where.isPublished = true;
   if (filter === "missing") where.missingInFeed = true;
 
-  const [products, total, stats] = await Promise.all([
+  const [products, total, stats, owner, plan] = await Promise.all([
     prisma.product.findMany({
       where,
       orderBy: { article: "asc" },
@@ -71,11 +67,35 @@ export default async function AdminCatalogPage(props: {
       prisma.product.count({ where: { isPublished: false } }),
       prisma.product.count({ where: { missingInFeed: true } }),
     ]),
+    isOwner(),
+    planBulkPublish(prisma, q),
   ]);
 
   const [allCount, unpublishedCount, missingCount] = stats;
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const link = (f: string) => `/admin/catalog${f ? `?filter=${f}` : ""}${q ? `${f ? "&" : "?"}q=${encodeURIComponent(q)}` : ""}`;
+
+  // Publishing in bulk is the owner's, and is confirmed with the number in view
+  // (see publishHiddenAction).
+  const bulk = owner && (params.bulk === "confirm" || params.bulk === "changed") ? params.bulk : null;
+  const justPublished = typeof params.published === "string" ? Number.parseInt(params.published, 10) : 0;
+  const n = (value: number) => value.toLocaleString("uk-UA");
+  const skipped = (
+    <>
+      {plan.missing > 0 && (
+        <p style={{ fontSize: 14, lineHeight: 1.6, margin: "0 0 10px" }}>
+          Залишаться прихованими, бо їх немає в останньому вивантаженні: {n(plan.missing)}.
+        </p>
+      )}
+      {plan.uncategorised > 0 && (
+        <p style={{ fontSize: 14, lineHeight: 1.6, margin: "0 0 10px" }}>
+          Залишаться прихованими, бо не мають категорії: {n(plan.uncategorised)}. Імпортуйте файл
+          categories і повторіть.
+        </p>
+      )}
+    </>
+  );
+  const back = `/admin/catalog${q ? `?q=${encodeURIComponent(q)}` : ""}`;
 
   return (
     <div>
@@ -84,6 +104,54 @@ export default async function AdminCatalogPage(props: {
       </PageTitle>
 
       {params.error === "unknown_article" && <Notice kind="error">Такого артикула немає.</Notice>}
+      {justPublished > 0 && (
+        <Notice kind="ok">Опубліковано позицій: {n(justPublished)}.</Notice>
+      )}
+      {params.index === "stale" && (
+        <Notice kind="warn">
+          Пошуковий індекс не відповів, тому на вітрині нових позицій ще не видно. Коли пошук
+          запрацює, виконайте на сервері:{" "}
+          <code style={monoStyle}>docker compose run --rm migrate npm run reindex</code>
+        </Notice>
+      )}
+      {bulk === "changed" && (
+        <Notice kind="warn">
+          Поки ви підтверджували, кількість прихованих позицій змінилася. Нічого не опубліковано —
+          перевірте нове число.
+        </Notice>
+      )}
+
+      {bulk && plan.ready === 0 && (
+        <Panel style={{ maxWidth: 620, marginBottom: 16 }}>
+          <Label>Публікувати нічого</Label>
+          <p style={{ fontSize: 15, lineHeight: 1.6, margin: "0 0 10px" }}>
+            Немає прихованих позицій, які можна опублікувати{q ? ` за запитом «${q}»` : ""}.
+          </p>
+          {skipped}
+        </Panel>
+      )}
+      {bulk && plan.ready > 0 && (
+        <Panel style={{ maxWidth: 620, marginBottom: 16, borderColor: "var(--color-danger, #b3261e)" }}>
+          <Label>Підтвердіть публікацію</Label>
+          <p style={{ fontSize: 15, lineHeight: 1.6, margin: "0 0 10px" }}>
+            На вітрині з’явиться позицій: <strong>{n(plan.ready)}</strong>
+            {q ? ` — усі приховані за запитом «${q}»` : " — усі приховані в каталозі"}. Серед них
+            можуть бути й ті, що ви сховали вручну: сайт не відрізняє їх від щойно імпортованих.
+            Сховати назад можна лише по одній.
+          </p>
+          {skipped}
+          <form action={publishHiddenAction} style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 14 }}>
+            <input type="hidden" name="q" value={q} />
+            <input type="hidden" name="count" value={plan.ready} />
+            <button type="submit" className="btn" style={{ padding: "9px 18px" }}>
+              Так, опублікувати {n(plan.ready)}
+            </button>
+            <Link href={back} style={{ fontSize: 14 }}>
+              Скасувати
+            </Link>
+          </form>
+        </Panel>
+      )}
 
       <Panel style={{ marginBottom: 16 }}>
         <form method="get" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -111,6 +179,15 @@ export default async function AdminCatalogPage(props: {
         <Link href={link("missing")} className={filter === "missing" ? "btn" : "btn-ghost"} style={{ padding: "5px 12px", fontSize: 13 }}>
           Немає у вивантаженні ({missingCount})
         </Link>
+        {owner && !bulk && plan.ready + plan.uncategorised > 0 && (
+          <Link
+            href={`/admin/catalog?bulk=confirm${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+            className="btn"
+            style={{ padding: "5px 12px", fontSize: 13, marginLeft: "auto" }}
+          >
+            {q ? "Опублікувати знайдені приховані" : "Опублікувати всі приховані"} ({plan.ready})
+          </Link>
+        )}
       </div>
 
       {products.length === 0 ? (
